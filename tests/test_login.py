@@ -21,6 +21,12 @@ def test_login_returns_a_token_for_that_person(email, identity):
     assert read_access_token(log_in(email), os.environ["TOKEN_SIGNING_KEY"]) == identity
 
 
+def test_login_returns_the_name_for_the_page():
+    login = post_login("priya@example.com", os.environ["DEMO_PASSWORD"]).json()
+
+    assert login["full_name"] == "Priya Nair"
+
+
 def test_wrong_password_and_unknown_email_get_the_same_answer():
     wrong_password = post_login("priya@example.com", "wrong")
     unknown_email = post_login("nobody@example.com", os.environ["DEMO_PASSWORD"])
