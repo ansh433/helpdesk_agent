@@ -6,6 +6,9 @@ requires-python = ">=3.13"
 dependencies = [
     "argon2-cffi>=25.1",
     "fastapi>=0.168",
+    "langchain>=1.7",
+    "langchain-google-genai>=4.6",
+    "langchain-openai>=1.8",
     "mcp>=2.4",
     "psycopg[binary]>=3.2",
     "pyjwt>=2.15",

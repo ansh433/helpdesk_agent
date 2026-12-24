@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+
 CREATE TABLE IF NOT EXISTS employees (
     employee_id   text PRIMARY KEY,
     full_name     text NOT NULL,
@@ -40,4 +42,15 @@ CREATE TABLE IF NOT EXISTS tickets (
     raised_by   text NOT NULL REFERENCES employees,
     status      text NOT NULL DEFAULT 'open',
     created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- One row per numbered section of a policy document. Filled by helpdesk.policy_search.index.
+CREATE TABLE IF NOT EXISTS policy_sections (
+    document        text NOT NULL,
+    section         text NOT NULL,
+    section_text    text NOT NULL,
+    embedding_model text NOT NULL,
+    embedded_text   text NOT NULL, -- exactly what the model was given, to notice changes
+    embedding       vector NOT NULL, -- no fixed size, because it depends on the model
+    PRIMARY KEY (document, section)
 );

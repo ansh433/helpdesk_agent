@@ -22,6 +22,14 @@ x-mcp-database-connection: &mcp-database-connection
 x-token-signing-key: &token-signing-key
   TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:-helpdesk-local-only-token-signing-key}
 
+# Which embedding model policy search uses, and how much it returns.
+x-policy-search: &policy-search
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-google_genai:gemini-embedding-2}
+  POLICY_SEARCH_MAX_RESULTS: ${POLICY_SEARCH_MAX_RESULTS:-4}
+  POLICY_SEARCH_MIN_SIMILARITY: ${POLICY_SEARCH_MIN_SIMILARITY:-0.64}
+
 services:
   # Not published to the host. Look inside with:
   #   docker compose exec postgres psql -U helpdesk
@@ -63,6 +71,17 @@ services:
       database_setup:
         condition: service_completed_successfully
 
+  # Needs an API key in .env. Skips the work when the policies haven't changed.
+  policy_index:
+    image: helpdesk-agent
+    pull_policy: never
+    command: python -m helpdesk.policy_search.index
+    environment:
+      <<: [*database-connection, *policy-search]
+    depends_on:
+      database_setup:
+        condition: service_completed_successfully
+
   app:
     image: helpdesk-agent
     pull_policy: never
@@ -98,6 +117,21 @@ services:
       database_setup:
         condition: service_completed_successfully
 
+  # Score policy search on everyday questions with:
+  #   docker compose run --build --rm search_test
+  search_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    command: python -m helpdesk.search_test
+    environment:
+      <<: [*database-connection, *policy-search]
+    depends_on:
+      policy_index:
+        condition: service_completed_successfully
+
   # Run all tests, including the ones that need the running services, with:
   #   docker compose run --build --rm tests
   tests:
@@ -109,6 +143,8 @@ services:
     command: pytest
     environment:
       <<: [*mcp-database-connection, *token-signing-key]
+      # Used in one rolled-back transaction, to test search on its own table contents.
+      OWNER_DATABASE_URL: postgresql://${POSTGRES_USER:-helpdesk}:${POSTGRES_PASSWORD:-helpdesk-local-only}@postgres/${POSTGRES_DB:-helpdesk}
       APP_URL: http://app:8000
       MCP_SERVER_URL: http://mcp-server:8001/mcp
       DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}

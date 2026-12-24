@@ -1,8 +1,7 @@
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
-POLICIES_FOLDER = Path(__file__).parents[2] / "policies"
+from helpdesk.policy_search.sections import POLICIES_FOLDER
 
 NUMBERED_SECTION = re.compile(r"^## (\d+)\. .+$", re.MULTILINE)
 NAME_AND_NUMBER_ROW = re.compile(r"^\| (\w+) \| (\d+) \|", re.MULTILINE)

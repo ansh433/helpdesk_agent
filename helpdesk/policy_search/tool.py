@@ -1,0 +1,52 @@
+from collections.abc import Callable
+from typing import Annotated
+
+import psycopg
+from pydantic import BaseModel, Field
+
+from helpdesk.policy_search.embeddings import PolicyEmbedder
+from helpdesk.policy_search.search import keep_relevant_sections, rank_sections_by_similarity
+
+DESCRIPTION = """\
+Search the company's official HR and IT policies and guides. Use it for any question about company \
+rules, what is allowed, or how to do something at work. Always search before saying a topic isn't \
+covered. Do not use it for a person's own records, such as their leave balance or equipment. If a \
+question covers two topics, search once for each. Answer only from the returned text and cite the \
+document and clause. If nothing relevant is returned, say the policies don't cover it and offer to \
+raise a ticket."""
+
+NOTHING_FOUND_MESSAGE = (
+    "Nothing relevant was found. Tell the user the policies don't cover this, "
+    "and offer to raise a ticket."
+)
+
+
+class PolicyPassage(BaseModel):
+    document: str
+    section: str
+    text: str = Field(description="Exact wording. Each clause starts with its number.")
+
+
+class PolicySearchResults(BaseModel):
+    results: list[PolicyPassage]
+    message: str | None = None
+
+
+def create_policies_search(
+    embedder: PolicyEmbedder, max_results: int, min_similarity: float
+) -> Callable[[str], PolicySearchResults]:
+    def policies_search(
+        query: Annotated[str, Field(description="The question to look up.")],
+    ) -> PolicySearchResults:
+        with psycopg.connect() as connection:
+            ranked_sections = rank_sections_by_similarity(connection, embedder, query)
+
+        passages = [
+            PolicyPassage(document=found.document, section=found.section, text=found.text)
+            for found in keep_relevant_sections(ranked_sections, max_results, min_similarity)
+        ]
+        return PolicySearchResults(
+            results=passages, message=None if passages else NOTHING_FOUND_MESSAGE
+        )
+
+    return policies_search
