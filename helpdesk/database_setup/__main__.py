@@ -1,0 +1,25 @@
+"""Create the tables and fill them with sample data. Safe to run again."""
+
+import os
+from pathlib import Path
+
+import psycopg
+
+from helpdesk.database_setup.sample_data import replace_sample_data
+
+SCHEMA_FILE = Path(__file__).parent / "schema.sql"
+
+
+def main() -> None:
+    demo_password = os.environ["DEMO_PASSWORD"]
+
+    # The connection settings come from the standard PGHOST, PGUSER, ... variables.
+    with psycopg.connect() as connection:
+        connection.execute(SCHEMA_FILE.read_text(encoding="utf-8"))
+        replace_sample_data(connection, demo_password)
+
+    print("Database ready: tables created and sample data loaded.")
+
+
+if __name__ == "__main__":
+    main()
