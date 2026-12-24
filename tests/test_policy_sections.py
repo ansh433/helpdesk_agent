@@ -1,6 +1,7 @@
 import pytest
 
-from helpdesk.policy_search.sections import PolicySection, split_into_sections
+from helpdesk.policy_search.sections import PolicySection, read_policy_sections, split_into_sections
+from helpdesk.search_test.questions import ANSWERABLE_QUESTIONS
 
 POLICY = """\
 # Travel policy
@@ -36,3 +37,9 @@ def test_each_numbered_section_keeps_all_its_clauses():
 def test_a_file_that_cannot_be_cited_is_reported_by_name(unusable):
     with pytest.raises(ValueError, match="travel.md"):
         split_into_sections(unusable, "travel.md")
+
+
+def test_every_search_test_question_points_to_a_real_section():
+    real_sections = {(section.document, section.section) for section in read_policy_sections()}
+
+    assert {(q.document, q.section) for q in ANSWERABLE_QUESTIONS} <= real_sections
