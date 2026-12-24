@@ -14,12 +14,13 @@ department that should handle it. Tell the user the ticket number exactly as ret
 
 class CreatedTicket(BaseModel):
     ticket_id: str
+    title: str
     department: Literal["hr", "it"]
     status: str
 
 
 def create_tickets_create(
-    raised_by: str, remember_ticket_id: Callable[[str], None]
+    raised_by: str, remember_ticket: Callable[[CreatedTicket], None]
 ) -> Callable[..., Awaitable[str]]:
     """`raised_by` comes from the login token and isn't a tool input, so the model can't choose it."""
 
@@ -39,12 +40,13 @@ def create_tickets_create(
                 """
                 INSERT INTO tickets (title, description, department, raised_by)
                 VALUES (%s, %s, %s, %s)
-                RETURNING ticket_id, department, status
+                RETURNING ticket_id, title, department, status
                 """,
                 [title, description, department, raised_by],
             )
             ticket = await cursor.fetchone()
-        remember_ticket_id(ticket.ticket_id)
-        return ticket.model_dump_json()
+        remember_ticket(ticket)
+        # The model wrote the title itself, so it isn't told again.
+        return ticket.model_dump_json(exclude={"title"})
 
     return tickets_create

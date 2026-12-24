@@ -2,6 +2,9 @@
 
 import re
 from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel
 
 # What people put between groups of digits. Never a line break, which starts something new.
 SEPARATOR = r"[ \t\u00a0\u2009\u202f.()\u2010-\u2015-]{0,3}"
@@ -53,6 +56,21 @@ class Redactor:
         for label, pattern in PRIVATE_NUMBERS:
             redacted = pattern.sub(label, redacted)
         return redacted
+
+    def redact_every_text[Reply: BaseModel](self, reply: Reply) -> Reply:
+        """Covers all fields, so one that is added later can't be forgotten."""
+        return type(reply).model_validate(self._redact_texts_in(reply.model_dump()))
+
+    def _redact_texts_in(self, value: Any) -> Any:
+        match value:
+            case str():
+                return self.redact(value)
+            case dict():
+                return {key: self._redact_texts_in(item) for key, item in value.items()}
+            case list():
+                return [self._redact_texts_in(item) for item in value]
+            case _:
+                return value
 
     def _hide_unless_official(self, email: re.Match[str]) -> str:
         is_official = email.group().lower() in self.official_emails

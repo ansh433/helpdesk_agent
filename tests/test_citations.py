@@ -17,8 +17,21 @@ def test_returned_clauses_are_kept_and_listed_once():
     checked = check("Ask early [Leave policy, 3.1]. Really [leave policy, 3.1].")
 
     assert checked.answer == "Ask early [Leave policy, 3.1]. Really [Leave policy, 3.1]."
-    assert checked.sources == [Source(document="Leave policy", clause="3.1")]
+    assert checked.sources == [
+        Source(document="Leave policy", clause="3.1", text="Ask 3 days before.")
+    ]
     assert checked.removed_citations == []
+
+
+def test_a_source_quotes_the_whole_clause_with_its_table():
+    allowances = PolicyPassage(
+        document="Leave policy",
+        section="1. Allowances",
+        text="1.1 You get:\n\n| Annual | 18 |\n| Sick | 10 |\n\n1.2 Ask early.",
+    )
+    checked = remove_unsupported_citations("18 days [Leave policy, 1.1].", [allowances])
+
+    assert checked.sources[0].text == "You get:\n\n| Annual | 18 |\n| Sick | 10 |"
 
 
 def test_a_clause_that_was_not_returned_is_removed():

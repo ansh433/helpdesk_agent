@@ -3,12 +3,15 @@
 import re
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from helpdesk.policy_search.tool import PolicyPassage
 
 CLAUSE_NUMBER = r"\d+\.\d+"
-CLAUSE_AT_LINE_START = re.compile(rf"^({CLAUSE_NUMBER}) ", re.MULTILINE)
+# A clause runs until the next one starts, so it includes any table in it.
+CLAUSE_WITH_TEXT = re.compile(
+    rf"^({CLAUSE_NUMBER}) (.*?)(?=^{CLAUSE_NUMBER} |\Z)", re.MULTILINE | re.DOTALL
+)
 
 # The agent is told to write [Document name, 1.2]. Several clauses or documents may share brackets.
 # Anything in square brackets counts, so a citation without a clause number is removed as well.
@@ -24,6 +27,7 @@ CONNECTING_WORDS = re.compile(
 class Source(BaseModel, frozen=True):
     document: str
     clause: str
+    text: str = Field(description="The clause's exact wording, as search returned it.")
 
 
 @dataclass(frozen=True)
@@ -35,9 +39,11 @@ class CheckedAnswer:
 
 def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> CheckedAnswer:
     returned_clauses = {
-        (passage.document.lower(), clause): Source(document=passage.document, clause=clause)
+        (passage.document.lower(), clause): Source(
+            document=passage.document, clause=clause, text=text.strip()
+        )
         for passage in passages
-        for clause in CLAUSE_AT_LINE_START.findall(passage.text)
+        for clause, text in CLAUSE_WITH_TEXT.findall(passage.text)
     }
     sources: list[Source] = []
     removed_citations: list[str] = []

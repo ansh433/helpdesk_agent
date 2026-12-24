@@ -66,8 +66,11 @@ def test_a_spoken_question_gets_a_written_and_a_spoken_answer():
     assert send_recording(StandInSpeechModels("Hi?")).json() == {
         "heard_message": "Hi?",
         "answer": "Yes.",
-        "sources": [],
         "label": "allowed",
+        "sources": [],
+        "leave": [],
+        "equipment": [],
+        "created_tickets": [],
         "spoken_answer_wav_base64": base64.b64encode(b"a wav file").decode(),
     }
 

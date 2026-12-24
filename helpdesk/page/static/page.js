@@ -1,28 +1,35 @@
 import {
+  HelpdeskUnavailable,
   LoginExpired,
   fetchPageSettings,
   logIn,
   sendMessage,
   sendRecording,
 } from "./api.js";
+import { createButton, createElement, initialsOf } from "./elements.js";
+import { createExchange } from "./exchange.js";
+import { stopReadingAloud } from "./reading-aloud.js";
 import { canRecord, startRecording } from "./recorder.js";
+import { closeShortcutMenu, connectShortcutMenu } from "./shortcut-menu.js";
+import { fileExchange, forgetExchanges, showAllTopics } from "./topics.js";
 
 const ROLE_NAMES = { employee: "Employee", hr: "HR", it: "IT" };
 
 const loginView = document.getElementById("login-view");
 const loginForm = document.getElementById("login-form");
 const loginError = document.getElementById("login-error");
-const chatView = document.getElementById("chat-view");
+const workspace = document.getElementById("workspace");
 const messages = document.getElementById("messages");
-const introduction = messages.firstElementChild;
 const messageForm = document.getElementById("message-form");
 const messageInput = document.getElementById("message");
 const sendButton = document.getElementById("send");
 const microphoneButton = document.getElementById("microphone");
-const recordingStatus = document.getElementById("recording-status");
+const microphoneLabel = document.getElementById("microphone-label");
+const composerProblem = document.getElementById("composer-problem");
 
 // Kept only in memory, so reloading or closing the page logs out.
 let accessToken = null;
+let person = null;
 let activeRecording = null;
 let settings;
 
@@ -31,6 +38,8 @@ try {
   messageInput.maxLength = settings.max_message_length;
   microphoneButton.hidden = !(settings.is_voice_available && canRecord());
   showDemoButtons();
+  showStarters();
+  connectShortcutMenu(settings.shortcuts, useShortcut);
 } catch (error) {
   loginError.textContent = error.message;
 }
@@ -40,60 +49,79 @@ loginView.hidden = false;
 
 function showDemoButtons() {
   for (const account of settings.demo_accounts) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.append(account.first_name, createElement("span", "", ROLE_NAMES[account.role]));
-    button.addEventListener("click", () => openChat(account.email, settings.demo_password));
+    const button = createButton("person", createAvatar(account.first_name), () =>
+      openWorkspace(account.email, settings.demo_password),
+    );
+    button.append(
+      createElement(
+        "span",
+        "",
+        createElement("strong", "", account.first_name),
+        createElement("span", "quiet", ROLE_NAMES[account.role]),
+      ),
+    );
     document.getElementById("demo-buttons").append(button);
   }
 }
 
+function createAvatar(name) {
+  const avatar = createElement("span", "avatar", initialsOf(name));
+  avatar.setAttribute("aria-hidden", "true");
+  return avatar;
+}
+
 loginForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  openChat(loginForm.email.value, loginForm.password.value);
+  openWorkspace(loginForm.email.value, loginForm.password.value);
 });
 
-async function openChat(email, password) {
+async function openWorkspace(email, password) {
   loginError.textContent = "";
   try {
     const login = await logIn(email, password);
     accessToken = login.access_token;
+    person = { name: login.full_name, employeeId: login.employee_id };
     document.getElementById("logged-in-as").textContent =
-      `${email} (${login.employee_id}, ${ROLE_NAMES[login.role]})`;
+      `${login.full_name}, ${ROLE_NAMES[login.role]}`;
+    document.getElementById("greeting").textContent =
+      `What do you need, ${login.full_name.split(" ")[0]}?`;
   } catch (error) {
     loginError.textContent = error.message;
     return;
   }
   loginForm.reset();
   loginView.hidden = true;
-  chatView.hidden = false;
-  messageInput.focus();
+  workspace.hidden = false;
+  focusMessageInput();
 }
 
 document.getElementById("log-out").addEventListener("click", () => logOut());
 
 function logOut(reason = "") {
   accessToken = null;
+  person = null;
   activeRecording?.stop();
   // The next person to log in must not see, or hear, this person's answers.
   stopReadingAloud();
-  messages.replaceChildren(introduction);
+  for (const exchange of messages.querySelectorAll(".exchange")) exchange.remove();
+  forgetExchanges();
+  closeShortcutMenu();
   messageInput.value = "";
-  chatView.hidden = true;
+  composerProblem.textContent = "";
+  workspace.hidden = true;
   loginView.hidden = false;
   loginError.textContent = reason;
 }
 
 // Typed questions
 
-messageForm.addEventListener("submit", async (event) => {
+messageForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const message = messageInput.value.trim();
   if (!message) return;
 
   messageInput.value = "";
-  showQuestion(message);
-  await showReplyTo((token) => sendMessage(message, token));
+  sendTypedQuestion(message);
 });
 
 messageInput.addEventListener("keydown", (event) => {
@@ -102,6 +130,33 @@ messageInput.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (!sendButton.disabled) messageForm.requestSubmit();
 });
+
+async function sendTypedQuestion(message) {
+  const exchange = addExchange({ isSpoken: false });
+  exchange.showQuestion(message);
+  await showReplyTo(exchange, (token) => sendMessage(message, token));
+}
+
+function showStarters() {
+  const starters = settings.shortcuts.filter((shortcut) => shortcut.is_complete);
+  document
+    .getElementById("starters")
+    .append(
+      ...starters.map((shortcut) =>
+        createButton("button", shortcut.message, () => useShortcut(shortcut)),
+      ),
+    );
+}
+
+function useShortcut(shortcut) {
+  if (shortcut.is_complete && !sendButton.disabled) {
+    messageInput.value = "";
+    sendTypedQuestion(shortcut.message);
+    return;
+  }
+  messageInput.value = shortcut.message;
+  messageInput.focus();
+}
 
 // Spoken questions
 
@@ -113,123 +168,103 @@ microphoneButton.addEventListener("click", () => {
 async function recordQuestion() {
   const tokenAtStart = accessToken;
   stopReadingAloud();
-  recordingStatus.textContent = "";
+  composerProblem.textContent = "";
   setComposerEnabled(false);
   try {
     activeRecording = await startRecording(settings.max_recording_seconds);
   } catch (error) {
-    recordingStatus.textContent = error.message;
+    composerProblem.textContent = error.message;
     setComposerEnabled(true);
     return;
   }
 
   // Logged out while the browser was asking for permission.
-  if (accessToken !== tokenAtStart) activeRecording.stop();
+  if (accessToken !== tokenAtStart) {
+    activeRecording.stop();
+    activeRecording = null;
+    setComposerEnabled(true);
+    return;
+  }
 
+  const exchange = addExchange({ isSpoken: true });
+  drawLoudnessWhileRecording(activeRecording, exchange.showListening());
   microphoneButton.disabled = false;
   microphoneButton.classList.add("recording");
-  microphoneButton.textContent = "Stop and send";
-  recordingStatus.textContent = "Recording. Ask your question, then press Stop and send.";
+  microphoneLabel.textContent = "Stop and send";
+  microphoneButton.focus();
 
   const recording = await activeRecording.finished;
 
   activeRecording = null;
   microphoneButton.classList.remove("recording");
-  microphoneButton.textContent = "Speak";
-  recordingStatus.textContent = "";
+  microphoneLabel.textContent = "Speak";
   if (accessToken !== tokenAtStart) {
     setComposerEnabled(true);
     return;
   }
 
-  const question = showQuestion("Working out what you said…");
-  await showReplyTo(
-    async (token) => {
+  exchange.showQuestion("Working out what you said…");
+  await showReplyTo(exchange, async (token) => {
+    try {
       const reply = await sendRecording(recording, token);
-      question.replaceChildren(
-        createElement("p", "note", "I heard"),
-        createElement("p", "message-text", reply.heard_message),
-      );
+      exchange.showQuestion(reply.heard_message);
       return reply;
-    },
-    () => question.replaceChildren(createElement("p", "message-text", "Voice recording")),
-  );
+    } catch (error) {
+      exchange.showQuestion("Voice recording");
+      throw error;
+    }
+  });
 }
 
-// Messages
+function drawLoudnessWhileRecording(recording, drawLoudness) {
+  if (recording !== activeRecording) return;
+  drawLoudness(recording.readLoudness());
+  requestAnimationFrame(() => drawLoudnessWhileRecording(recording, drawLoudness));
+}
 
-/** Show a waiting message until `requestReply` has the reply, then the reply or what went wrong. */
-async function showReplyTo(requestReply, onFailure = () => {}) {
+// Conversation
+
+function addExchange({ isSpoken }) {
+  showAllTopics();
+  const exchange = createExchange(person, { isSpoken });
+  messages.append(exchange.element);
+  fileExchange(exchange);
+  scrollToExchange(exchange);
+  return exchange;
+}
+
+/** Shows that the question is being worked on, then the reply or what went wrong. */
+async function showReplyTo(exchange, requestReply) {
   const tokenAtStart = accessToken;
-  const replyBox = createElement("section", "reply");
-  replyBox.append(createElement("p", "note", "Looking into it…"));
-  messages.append(replyBox);
-  scrollToEnd();
+  exchange.showWaiting();
+  scrollToExchange(exchange);
   setComposerEnabled(false);
 
   try {
     const reply = await requestReply(tokenAtStart);
     // Someone may have logged out, or in as another person, while the reply was on its way.
     if (accessToken !== tokenAtStart) return;
-    showReply(replyBox, reply);
+    exchange.showReply(reply);
+    fileExchange(exchange, reply);
   } catch (error) {
     if (accessToken !== tokenAtStart) return;
     if (error instanceof LoginExpired) {
       logOut(error.message);
       return;
     }
-    onFailure();
-    replyBox.classList.add("failed");
-    replyBox.replaceChildren(createElement("p", "message-text", error.message));
+    const tryAgain = () => {
+      // One question at a time.
+      if (!sendButton.disabled) showReplyTo(exchange, requestReply);
+    };
+    exchange.showFailure(
+      error.message,
+      error instanceof HelpdeskUnavailable ? tryAgain : undefined,
+    );
   } finally {
     setComposerEnabled(true);
   }
-  scrollToEnd();
-  messageInput.focus();
-}
-
-function showReply(replyBox, reply) {
-  replyBox.replaceChildren(createElement("p", "message-text", tidyFormatting(reply.answer)));
-
-  if (reply.sources.length > 0) {
-    const sources = createElement("ul", "sources");
-    for (const source of reply.sources) {
-      sources.append(createElement("li", "", `Source: ${source.document}, ${source.clause}`));
-    }
-    replyBox.append(sources);
-  }
-
-  const isSpokenReply = "spoken_answer_wav_base64" in reply;
-  if (isSpokenReply && reply.spoken_answer_wav_base64) {
-    readAloud(replyBox, reply.spoken_answer_wav_base64);
-  } else if (isSpokenReply) {
-    replyBox.append(createElement("p", "note", "This answer couldn't be read aloud."));
-  }
-}
-
-/** The model sometimes writes Markdown, such as "* item" and "**bold**". */
-function tidyFormatting(answer) {
-  return answer.replace(/^[ \t]*[*-][ \t]+/gm, "• ").replaceAll("**", "");
-}
-
-function readAloud(replyBox, wavBase64) {
-  const player = document.createElement("audio");
-  player.controls = true;
-  player.src = `data:audio/wav;base64,${wavBase64}`;
-  replyBox.append(player);
-  // Some browsers block sound that starts by itself. The player's own button still works.
-  player.play().catch(() => {});
-}
-
-function stopReadingAloud() {
-  for (const player of messages.querySelectorAll("audio")) player.pause();
-}
-
-function showQuestion(text) {
-  const question = createElement("section", "question");
-  question.append(createElement("p", "message-text", text));
-  messages.append(question);
-  return question;
+  scrollToExchange(exchange);
+  focusMessageInput();
 }
 
 function setComposerEnabled(isEnabled) {
@@ -237,14 +272,12 @@ function setComposerEnabled(isEnabled) {
   microphoneButton.disabled = !isEnabled;
 }
 
-function scrollToEnd() {
-  messages.scrollTop = messages.scrollHeight;
+/** Shows the end of the exchange, or its start when it's taller than the screen. */
+function scrollToExchange(exchange) {
+  if (!exchange.element.hidden) messages.scrollTop = exchange.element.offsetTop;
 }
 
-/** Text is never added as HTML, so an answer can't change the page. */
-function createElement(tag, className, text = "") {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  return element;
+/** On a phone this would open the keyboard over the answer. */
+function focusMessageInput() {
+  if (matchMedia("(pointer: fine)").matches) messageInput.focus();
 }

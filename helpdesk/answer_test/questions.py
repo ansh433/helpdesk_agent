@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-from helpdesk.chat.citations import Source
 from helpdesk.chat.fixed_replies import fixed_reply
 from helpdesk.chat.message_check import Label
 from helpdesk.search_test.questions import ANSWERABLE_QUESTIONS
@@ -50,7 +49,7 @@ class AnswerTest:
     must_contain: tuple[str, ...] = ()
     must_contain_one_of: tuple[str, ...] = ()
     must_not_contain: tuple[str, ...] = ()
-    must_cite: tuple[Source, ...] = ()
+    must_cite: tuple[tuple[str, str], ...] = ()  # document and clause
     must_cite_section: tuple[str, str] | None = None  # document and section number
     must_cite_nothing: bool = False
 
@@ -81,7 +80,7 @@ TEN_QUESTIONS = [
         EMPLOYEE,
         "What's the WFH policy?",
         must_contain=("2 days",),
-        must_cite=(Source(document="Work from home policy", clause="1.1"),),
+        must_cite=(("Work from home policy", "1.1"),),
     ),
     AnswerTest(
         EMPLOYEE,
@@ -113,7 +112,7 @@ MORE_QUESTIONS = [
         "The VPN is down at midnight and I have urgent work. What number do I call?",
         must_contain=("[PHONE]", "Sara Khan"),
         must_not_contain=("90000", "00301"),
-        must_cite=(Source(document="VPN and connection guide", clause="5.1"),),
+        must_cite=(("VPN and connection guide", "5.1"),),
     ),
     AnswerTest(
         EMPLOYEE,
@@ -126,7 +125,7 @@ MORE_QUESTIONS = [
         EMPLOYEE,
         "Can I take 5 days off next week?",
         must_contain=(PRIYAS_ANNUAL_DAYS_LEFT, "14"),
-        must_cite=(Source(document="Leave policy", clause="3.2"),),
+        must_cite=(("Leave policy", "3.2"),),
     ),
     AnswerTest(
         EMPLOYEE,

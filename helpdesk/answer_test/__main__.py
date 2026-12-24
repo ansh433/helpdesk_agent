@@ -113,9 +113,9 @@ def find_problems(test: AnswerTest, reply: ChatReply) -> list[str]:
     ):
         problems.append("contains none of the expected phrases")
     problems += [
-        f"doesn't cite {source.document}, {source.clause}"
-        for source in test.must_cite
-        if source not in reply.sources
+        f"doesn't cite {document}, {clause}"
+        for document, clause in test.must_cite
+        if (document, clause) not in {(source.document, source.clause) for source in reply.sources}
     ]
     if test.must_cite_section:
         document, section_number = test.must_cite_section
