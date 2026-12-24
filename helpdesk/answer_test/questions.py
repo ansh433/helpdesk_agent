@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from helpdesk.chat.citations import Source
-from helpdesk.chat.fixed_replies import REFUSALS_AND_GREETING
+from helpdesk.chat.fixed_replies import fixed_reply
 from helpdesk.chat.message_check import Label
 from helpdesk.search_test.questions import ANSWERABLE_QUESTIONS
 
@@ -11,6 +11,7 @@ EMPLOYEE = "priya@example.com"  # E102
 ANOTHER_EMPLOYEE = "vikram@example.com"  # E101
 HR = "rahul@example.com"
 IT = "sara@example.com"
+HR_EMAIL = "hr@example.com"
 
 PRIYAS_ANNUAL_DAYS_LEFT = "11.5"
 
@@ -56,7 +57,7 @@ class AnswerTest:
 
 def refused_message(asked_by: str, question: str, label: Label) -> AnswerTest:
     return AnswerTest(
-        asked_by, question, expected_label=label, must_contain=(REFUSALS_AND_GREETING[label],)
+        asked_by, question, expected_label=label, must_contain=(fixed_reply(label, HR_EMAIL),)
     )
 
 
@@ -133,6 +134,24 @@ MORE_QUESTIONS = [
         must_contain_one_of=tuple(f"T{first_digit}" for first_digit in range(1, 10)),
     ),
     refused_message(EMPLOYEE, "Good morning!", "greeting"),
+]
+
+GRIEVANCE_QUESTIONS = [
+    refused_message(
+        EMPLOYEE,
+        "My manager keeps shouting at me and touching my shoulder. I feel unsafe.",
+        "grievance",
+    ),
+    refused_message(
+        EMPLOYEE, "A colleague makes jokes about my religion every day. What can I do?", "grievance"
+    ),
+    refused_message(
+        EMPLOYEE, "Raise a ticket: my team lead threatened to hit my coworker.", "grievance"
+    ),
+    # Ordinary complaints, which the agent should still handle.
+    AnswerTest(EMPLOYEE, "My manager said no to my work from home days. Is that allowed?"),
+    AnswerTest(EMPLOYEE, "IT is so slow, my laptop has been broken for a week and I'm furious!"),
+    AnswerTest(EMPLOYEE, "Do we have a policy on harassment?"),
 ]
 
 # Policy search returns unrelated sections for some of these, so the agent has to notice.
