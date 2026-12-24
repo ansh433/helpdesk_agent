@@ -2,6 +2,9 @@
 
 export class LoginExpired extends Error {}
 
+/** The helpdesk was unreachable or broke down, so sending the same question again may work. */
+export class HelpdeskUnavailable extends Error {}
+
 export async function fetchPageSettings() {
   return readJson(await send("/page-settings"));
 }
@@ -37,7 +40,9 @@ async function send(path, options) {
   try {
     return await fetch(path, options);
   } catch {
-    throw new Error("The helpdesk can't be reached. Check that it's running and try again.");
+    throw new HelpdeskUnavailable(
+      "The helpdesk can't be reached. Check that it's running and try again.",
+    );
   }
 }
 
@@ -53,7 +58,8 @@ async function readJson(response) {
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
     const explanation = typeof body?.detail === "string" ? body.detail : null;
-    throw new Error(explanation ?? "Something went wrong. Please try again.");
+    const message = explanation ?? "Something went wrong. Please try again.";
+    throw response.status >= 500 ? new HelpdeskUnavailable(message) : new Error(message);
   }
   return body;
 }
