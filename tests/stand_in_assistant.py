@@ -1,0 +1,58 @@
+"""An assistant without models, to test what surrounds it."""
+
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
+from helpdesk.access_tokens import Identity, issue_access_token
+from helpdesk.chat.agent import AgentAnswer
+from helpdesk.chat.assistant import HelpdeskAssistant
+from helpdesk.chat.message_check import MessageCheck
+from helpdesk.chat.redaction import create_redactor
+from helpdesk.policy_search.tool import PolicySearchResults
+
+SIGNING_KEY = "a-signing-key-only-for-these-tests"
+VALID_TOKEN = issue_access_token(Identity("E102", "employee"), SIGNING_KEY, timedelta(hours=1))
+
+
+class StandInChecker:
+    def __init__(self, label="allowed", department="hr"):
+        self.verdict = MessageCheck(label=label, department=department)
+        self.checked_messages = []
+
+    async def check(self, message):
+        self.checked_messages.append(message)
+        return self.verdict
+
+
+class BrokenChecker:
+    async def check(self, message):
+        raise TimeoutError
+
+
+class StandInAgent:
+    tool_timeout_seconds = 1
+
+    def __init__(self, outcome=AgentAnswer("Yes."), tickets_first=False):
+        self.outcome = outcome
+        self.tickets_first = tickets_first
+        self.was_asked = False
+
+    async def answer(self, question, tools, today):
+        self.was_asked = True
+        if self.tickets_first:
+            [tickets_create] = [tool for tool in tools if tool.name == "tickets_create"]
+            await tickets_create.ainvoke({"title": "a", "description": "b", "department": "it"})
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+def create_stand_in_assistant(checker=None, agent=None):
+    return HelpdeskAssistant(
+        message_checker=checker or StandInChecker(),
+        agent=agent or StandInAgent(),
+        redactor=create_redactor("hr@example.com"),
+        policies_search=lambda query: PolicySearchResults(results=[]),
+        mcp_server_url="http://unused",
+        company_timezone=ZoneInfo("Asia/Kolkata"),
+    )
