@@ -11,8 +11,14 @@ CLAUSE_NUMBER = r"\d+\.\d+"
 CLAUSE_AT_LINE_START = re.compile(rf"^({CLAUSE_NUMBER}) ", re.MULTILINE)
 
 # The agent is told to write [Document name, 1.2]. Several clauses or documents may share brackets.
-CITATION = re.compile(rf"\s*\[([^\[\]]*\b{CLAUSE_NUMBER}\b[^\[\]]*)\]")
-CLAUSE_OR_DOCUMENT = re.compile(rf"\b({CLAUSE_NUMBER})\b|([^\W\d_][^,;\d]*)")
+# Anything in square brackets counts, so a citation without a clause number is removed as well.
+CITATION = re.compile(r"\s*\[([^\[\]]*)\]")
+CLAUSE = re.compile(rf"\b{CLAUSE_NUMBER}\b")
+# What may stand around clause numbers, as in "clauses 1.2 and 1.3" or "1.2 to 1.4".
+CONNECTING_WORD = r"\b(?:and|or|to|clauses?|sections?)\b"
+CONNECTING_WORDS = re.compile(
+    rf"^(?:{CONNECTING_WORD}|[\s-])+|(?:{CONNECTING_WORD}|[\s-])+$", re.IGNORECASE
+)
 
 
 class Source(BaseModel, frozen=True):
@@ -38,15 +44,20 @@ def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> 
 
     def keep_supported_clauses(citation: re.Match[str]) -> str:
         supported: list[Source] = []
+        unsupported: list[str] = []
         document = ""
-        for clause, document_name in CLAUSE_OR_DOCUMENT.findall(citation.group(1)):
-            if document_name:
-                document = document_name.strip()
-            elif source := returned_clauses.get((document.lower(), clause)):
-                supported.append(source)
-            else:
-                removed_citations.append(f"{document}, {clause}")
+        for part in re.split("[,;]", citation.group(1)):
+            # A part without a document name, such as "1.3", belongs to the last one named.
+            document = CONNECTING_WORDS.sub("", CLAUSE.sub("", part)) or document
+            for clause in CLAUSE.findall(part):
+                if source := returned_clauses.get((document.lower(), clause)):
+                    supported.append(source)
+                else:
+                    unsupported.append(f"{document}, {clause}")
 
+        if not supported and not unsupported:
+            unsupported.append(citation.group(1))
+        removed_citations.extend(unsupported)
         sources.extend(source for source in supported if source not in sources)
         if not supported:
             return ""

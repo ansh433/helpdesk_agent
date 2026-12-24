@@ -1,3 +1,5 @@
+import pytest
+
 from helpdesk.chat.citations import Source, remove_unsupported_citations
 from helpdesk.policy_search.tool import PolicyPassage
 
@@ -31,6 +33,19 @@ def test_the_right_number_from_the_wrong_document_is_removed():
     assert check("Rule [Laptop policy, 3.1].").sources == []
 
 
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "Leave policy, 3.1 and 3.2",
+        "Leave policy, clauses 3.1 to 3.2",
+        "Leave policy 3.1; Leave policy 3.2",
+        "Leave policy, 3.1, and Leave policy, 3.2",
+    ],
+)
+def test_other_ways_to_cite_two_clauses_are_understood(citation):
+    assert check(f"Rule [{citation}].").answer == "Rule [Leave policy, 3.1; Leave policy, 3.2]."
+
+
 def test_several_citations_in_one_pair_of_brackets_are_checked_one_by_one():
     checked = check("Rules [Leave policy, 3.1, 3.7, 3.2; Laptop policy, 2.1].")
 
@@ -40,5 +55,9 @@ def test_several_citations_in_one_pair_of_brackets_are_checked_one_by_one():
     assert checked.removed_citations == ["Leave policy, 3.7"]
 
 
-def test_other_brackets_are_left_alone():
-    assert check("Call [PHONE] [see below].").answer == "Call [PHONE] [see below]."
+@pytest.mark.parametrize("citation", ["Leave policy", "Leave policy, section 3", "Dress code"])
+def test_a_citation_without_a_clause_is_removed(citation):
+    checked = check(f"Ask early [{citation}].")
+
+    assert checked.answer == "Ask early."
+    assert checked.removed_citations == [citation]
