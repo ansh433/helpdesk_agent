@@ -32,7 +32,10 @@ class PolicySearchResults(BaseModel):
     message: str | None = None
 
 
-Query = Annotated[str, Field(description="The question to look up.")]
+# Search compares meanings, so a few keywords match worse than the sentence the user wrote.
+Query = Annotated[
+    str, Field(description="The question to look up, as a full sentence in the user's own words.")
+]
 PoliciesSearch = Callable[[str], PolicySearchResults]
 
 
