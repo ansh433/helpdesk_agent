@@ -38,6 +38,7 @@ def test_the_right_number_from_the_wrong_document_is_removed():
     [
         "Leave policy, 3.1 and 3.2",
         "Leave policy, clauses 3.1 to 3.2",
+        "Leave policy, 3.1 – 3.2",
         "Leave policy 3.1; Leave policy 3.2",
         "Leave policy, 3.1, and Leave policy, 3.2",
     ],

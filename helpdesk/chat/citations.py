@@ -17,7 +17,7 @@ CLAUSE = re.compile(rf"\b{CLAUSE_NUMBER}\b")
 # What may stand around clause numbers, as in "clauses 1.2 and 1.3" or "1.2 to 1.4".
 CONNECTING_WORD = r"\b(?:and|or|to|clauses?|sections?)\b"
 CONNECTING_WORDS = re.compile(
-    rf"^(?:{CONNECTING_WORD}|[\s-])+|(?:{CONNECTING_WORD}|[\s-])+$", re.IGNORECASE
+    rf"^(?:{CONNECTING_WORD}|[\s&\u2013\u2014-])+|(?:{CONNECTING_WORD}|[\s&\u2013\u2014-])+$", re.IGNORECASE
 )
 
 
