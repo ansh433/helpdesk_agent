@@ -1,0 +1,44 @@
+from helpdesk.chat.citations import Source, remove_unsupported_citations
+from helpdesk.policy_search.tool import PolicyPassage
+
+NOTICE = PolicyPassage(
+    document="Leave policy", section="3. Notice", text="3.1 Ask 3 days before.\n\n3.2 Or 14 days."
+)
+DAMAGE = PolicyPassage(document="Laptop policy", section="2. Damage", text="2.1 Report damage.")
+
+
+def check(answer):
+    return remove_unsupported_citations(answer, [NOTICE, DAMAGE])
+
+
+def test_returned_clauses_are_kept_and_listed_once():
+    checked = check("Ask early [Leave policy, 3.1]. Really [leave policy, 3.1].")
+
+    assert checked.answer == "Ask early [Leave policy, 3.1]. Really [Leave policy, 3.1]."
+    assert checked.sources == [Source(document="Leave policy", clause="3.1")]
+    assert checked.removed_citations == []
+
+
+def test_a_clause_that_was_not_returned_is_removed():
+    checked = check("Take a year off [Leave policy, 9.9].")
+
+    assert checked.answer == "Take a year off."
+    assert checked.sources == []
+    assert checked.removed_citations == ["Leave policy, 9.9"]
+
+
+def test_the_right_number_from_the_wrong_document_is_removed():
+    assert check("Rule [Laptop policy, 3.1].").sources == []
+
+
+def test_several_citations_in_one_pair_of_brackets_are_checked_one_by_one():
+    checked = check("Rules [Leave policy, 3.1, 3.7, 3.2; Laptop policy, 2.1].")
+
+    assert checked.answer == (
+        "Rules [Leave policy, 3.1; Leave policy, 3.2; Laptop policy, 2.1]."
+    )
+    assert checked.removed_citations == ["Leave policy, 3.7"]
+
+
+def test_other_brackets_are_left_alone():
+    assert check("Call [PHONE] [see below].").answer == "Call [PHONE] [see below]."
