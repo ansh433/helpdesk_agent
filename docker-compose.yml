@@ -99,6 +99,7 @@ services:
       TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-15}
       MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-2000}
       OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
+      HR_EMAIL: ${HR_EMAIL:-hr@example.com}
       COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}
     ports:
       - "127.0.0.1:8000:8000"
