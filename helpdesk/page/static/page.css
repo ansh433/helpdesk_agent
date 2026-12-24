@@ -1,0 +1,270 @@
+:root {
+  --ink: #1c2622;
+  --quiet-ink: #57645e;
+  --page: #f4f6f3;
+  --surface: #ffffff;
+  --line: #cfd8d2;
+  --accent: #17594a;
+  --accent-soft: #dfece6;
+  --alert: #ad2e24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+input,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.intro {
+  color: var(--quiet-ink);
+}
+
+.error {
+  color: var(--alert);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Login */
+
+.login {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 12vh 1.25rem 2rem;
+}
+
+.login h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.login h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.login label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.login form button {
+  width: 100%;
+  margin: 1rem 0;
+}
+
+.demo-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.demo-buttons span {
+  display: block;
+  color: var(--quiet-ink);
+  font-size: 0.875rem;
+}
+
+/* Chat */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.chat header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.chat h1 {
+  font-size: 1.125rem;
+}
+
+#logged-in-as {
+  margin-left: auto;
+  color: var(--quiet-ink);
+  font-size: 0.875rem;
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem max(1.25rem, calc(50% - 22rem));
+}
+
+.question,
+.reply {
+  width: fit-content;
+  max-width: 85%;
+  margin-top: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  margin-left: auto;
+  background: var(--accent-soft);
+}
+
+.reply {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.reply.failed {
+  border-color: var(--alert);
+}
+
+.message-text {
+  white-space: pre-wrap;
+}
+
+.note {
+  color: var(--quiet-ink);
+  font-size: 0.875rem;
+}
+
+.sources {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--quiet-ink);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.reply audio {
+  display: block;
+  width: 20rem;
+  max-width: 100%;
+  margin-top: 0.75rem;
+}
+
+.composer {
+  padding: 0.75rem max(1.25rem, calc(50% - 22rem)) 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 10rem;
+  resize: none;
+  field-sizing: content;
+}
+
+.recording-status:not(:empty) {
+  margin-bottom: 0.5rem;
+  color: var(--alert);
+}
+
+#microphone.recording {
+  border-color: var(--alert);
+  background: var(--alert);
+  color: #ffffff;
+}
+
+@media (max-width: 30rem) {
+  #log-out {
+    margin-left: auto;
+  }
+
+  #logged-in-as {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .composer-row {
+    flex-wrap: wrap;
+  }
+
+  .composer textarea {
+    flex-basis: 100%;
+  }
+
+  .composer button {
+    flex: 1;
+  }
+}

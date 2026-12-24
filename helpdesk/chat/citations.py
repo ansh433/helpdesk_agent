@@ -65,3 +65,10 @@ def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> 
 
     checked_answer = CITATION.sub(keep_supported_clauses, answer).strip()
     return CheckedAnswer(checked_answer, sources, removed_citations)
+
+
+def remove_citations(answer: str) -> str:
+    """Leaves other square brackets alone, such as the labels that redaction puts in."""
+    return CITATION.sub(
+        lambda citation: "" if CLAUSE.search(citation.group(1)) else citation.group(), answer
+    )

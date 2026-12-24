@@ -1,90 +1,30 @@
 """Check what surrounds the assistant's work: login, message limits, refusals, tickets and failures."""
 
-from contextlib import asynccontextmanager
-from datetime import timedelta
-from zoneinfo import ZoneInfo
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from helpdesk.access_tokens import Identity, issue_access_token
-from helpdesk.chat import assistant as assistant_module
 from helpdesk.chat.agent import AgentAnswer, TurnCapReached
-from helpdesk.chat.assistant import HelpdeskAssistant
-from helpdesk.chat.message_check import MessageCheck
-from helpdesk.chat.redaction import create_redactor
 from helpdesk.chat.routes import create_chat_router
-from helpdesk.policy_search.tool import PolicySearchResults
+from tests.stand_in_assistant import (
+    SIGNING_KEY,
+    VALID_TOKEN,
+    BrokenChecker,
+    StandInAgent,
+    StandInChecker,
+    create_stand_in_assistant,
+)
 
-SIGNING_KEY = "a-signing-key-only-for-these-tests"
 MAX_MESSAGE_LENGTH = 50
 
 
-class StandInChecker:
-    def __init__(self, label="allowed", department="hr"):
-        self.verdict = MessageCheck(label=label, department=department)
-        self.checked_messages = []
-
-    async def check(self, message):
-        self.checked_messages.append(message)
-        return self.verdict
+pytestmark = pytest.mark.usefixtures("outside_services")
 
 
-class BrokenChecker:
-    async def check(self, message):
-        raise TimeoutError
-
-
-class StandInAgent:
-    tool_timeout_seconds = 1
-
-    def __init__(self, outcome=AgentAnswer("Yes."), tickets_first=False):
-        self.outcome = outcome
-        self.tickets_first = tickets_first
-        self.was_asked = False
-
-    async def answer(self, question, tools, today):
-        self.was_asked = True
-        if self.tickets_first:
-            [tickets_create] = [tool for tool in tools if tool.name == "tickets_create"]
-            await tickets_create.ainvoke({"title": "a", "description": "b", "department": "it"})
-        if isinstance(self.outcome, Exception):
-            raise self.outcome
-        return self.outcome
-
-
-@pytest.fixture(autouse=True)
-def outside_services(monkeypatch):
-    @asynccontextmanager
-    async def no_records_tools(*_):
-        yield []
-
-    def create_ticket_without_database(raised_by, remember_ticket_id):
-        async def tickets_create(title: str, description: str, department: str) -> str:
-            remember_ticket_id("T1001")
-            return f"T1001 for {raised_by}"
-
-        return tickets_create
-
-    monkeypatch.setattr(assistant_module, "connect_records_tools", no_records_tools)
-    monkeypatch.setattr(assistant_module, "create_tickets_create", create_ticket_without_database)
-
-
-def send(message, checker=None, agent=None, token=None):
-    assistant = HelpdeskAssistant(
-        message_checker=checker or StandInChecker(),
-        agent=agent or StandInAgent(),
-        redactor=create_redactor("hr@example.com"),
-        policies_search=lambda query: PolicySearchResults(results=[]),
-        mcp_server_url="http://unused",
-        company_timezone=ZoneInfo("Asia/Kolkata"),
-        hr_email="hr@example.com",
-    )
+def send(message, checker=None, agent=None, token=VALID_TOKEN):
+    assistant = create_stand_in_assistant(checker, agent)
     app = FastAPI()
     app.include_router(create_chat_router(assistant, SIGNING_KEY, MAX_MESSAGE_LENGTH))
-    if token is None:
-        token = issue_access_token(Identity("E102", "employee"), SIGNING_KEY, timedelta(hours=1))
     return TestClient(app).post(
         "/chat", json={"message": message}, headers={"Authorization": f"Bearer {token}"}
     )
