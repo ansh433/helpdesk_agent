@@ -1,0 +1,11 @@
+asset_id,asset_type,model,serial_number,assigned_to
+A001,laptop,ThinkPad T14,SN-TEST-001,E102
+A002,monitor,Dell 24-inch,SN-TEST-002,E102
+A003,laptop,MacBook Air,SN-TEST-003,
+A004,laptop,ThinkPad T14,SN-TEST-004,E101
+A005,laptop,MacBook Air,SN-TEST-005,E103
+A006,laptop,ThinkPad T14,SN-TEST-006,E104
+A007,laptop,MacBook Air,SN-TEST-007,E201
+A008,monitor,Dell 24-inch,SN-TEST-008,E201
+A009,laptop,ThinkPad T14,SN-TEST-009,E301
+A010,monitor,Dell 24-inch,SN-TEST-010,
