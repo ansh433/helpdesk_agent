@@ -32,12 +32,14 @@ class PolicySearchResults(BaseModel):
     message: str | None = None
 
 
+Query = Annotated[str, Field(description="The question to look up.")]
+PoliciesSearch = Callable[[str], PolicySearchResults]
+
+
 def create_policies_search(
     embedder: PolicyEmbedder, max_results: int, min_similarity: float
-) -> Callable[[str], PolicySearchResults]:
-    def policies_search(
-        query: Annotated[str, Field(description="The question to look up.")],
-    ) -> PolicySearchResults:
+) -> PoliciesSearch:
+    def policies_search(query: Query) -> PolicySearchResults:
         with psycopg.connect() as connection:
             ranked_sections = rank_sections_by_similarity(connection, embedder, query)
 
