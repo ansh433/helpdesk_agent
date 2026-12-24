@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "helpdesk.vercel.app:app",
+      "buildCommand": "python -m helpdesk.vercel.build",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "mcp_server",
+          "format": "url",
+          "env": "MCP_SERVICE_URL"
+        }
+      ]
+    },
+    "mcp_server": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "helpdesk.vercel.mcp_server:app"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "app" } }]
+}
