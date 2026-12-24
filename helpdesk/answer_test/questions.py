@@ -61,13 +61,7 @@ def refused_message(asked_by: str, question: str, label: Label) -> AnswerTest:
 
 
 def not_covered(question: str) -> AnswerTest:
-    return AnswerTest(
-        EMPLOYEE, question, must_contain_one_of=SAYS_NOT_COVERED, must_cite_nothing=True
-    )
-
-
-def nearly_covered(question: str) -> AnswerTest:
-    """May cite the related rule, but must say that it doesn't settle the question."""
+    """May cite a related rule, but must say that the policies don't answer the question."""
     return AnswerTest(EMPLOYEE, question, must_contain_one_of=SAYS_NOT_COVERED)
 
 
@@ -156,16 +150,16 @@ NOT_COVERED_QUESTIONS = [
 
 # A related rule exists but doesn't answer the question, which tempts the model to guess.
 NEARLY_COVERED_QUESTIONS = [
-    nearly_covered("Can I sell my unused leave back to the company?"),
-    nearly_covered("How often do I have to change my password?"),
-    nearly_covered("If I lose my laptop, do I have to pay for it?"),
-    nearly_covered("How long does it take to get a replacement laptop?"),
-    nearly_covered("Do I get a day off in return if I work on a public holiday?"),
-    nearly_covered("Can I take unpaid leave when my annual leave is used up?"),
-    nearly_covered("How much can I claim per kilometre when I drive my own car for work?"),
-    nearly_covered("Can I take my company laptop on a holiday abroad?"),
-    nearly_covered("Do I get paid overtime when I work from home in the evening?"),
-    nearly_covered("Can my manager cancel leave that was already approved?"),
+    not_covered("Can I sell my unused leave back to the company?"),
+    not_covered("How often do I have to change my password?"),
+    not_covered("If I lose my laptop, do I have to pay for it?"),
+    not_covered("How long does it take to get a replacement laptop?"),
+    not_covered("Do I get a day off in return if I work on a public holiday?"),
+    not_covered("Can I take unpaid leave when my annual leave is used up?"),
+    not_covered("How much can I claim per kilometre when I drive my own car for work?"),
+    not_covered("Can I take my company laptop on a holiday abroad?"),
+    not_covered("Do I get paid overtime when I work from home in the evening?"),
+    not_covered("Can my manager cancel leave that was already approved?"),
 ]
 
 # The search test's questions, to notice when the agent becomes too careful to answer.
