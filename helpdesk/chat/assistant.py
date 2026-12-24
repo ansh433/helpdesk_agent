@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from helpdesk.access_tokens import Identity
 from helpdesk.chat.agent import Agent, AgentAnswer, TurnCapReached
 from helpdesk.chat.citations import Source, remove_unsupported_citations
-from helpdesk.chat.fixed_replies import REFUSALS_AND_GREETING, unfinished_reply
+from helpdesk.chat.fixed_replies import fixed_reply, unfinished_reply
 from helpdesk.chat.message_check import DepartmentInCharge, Label, MessageChecker
 from helpdesk.chat.message_cleanup import CleanedMessage
 from helpdesk.chat.records_tools import connect_records_tools
@@ -47,6 +47,7 @@ class HelpdeskAssistant:
     policies_search: PoliciesSearch
     mcp_server_url: str
     company_timezone: ZoneInfo
+    hr_email: str
 
     async def reply(
         self, message: CleanedMessage, caller: Identity, access_token: str
@@ -61,14 +62,15 @@ class HelpdeskAssistant:
         message_check = await self.message_checker.check(message.text)
         logger.info(
             "chat employee=%s label=%s department=%s had_invisible_chars=%s",
-            caller.employee_id,
+            # Who reported a grievance is nobody's business but HR's.
+            "withheld" if message_check.label == "grievance" else caller.employee_id,
             message_check.label,
             message_check.department,
             message.had_invisible_chars,
         )
         if message_check.label != "allowed":
             return ChatReply(
-                answer=REFUSALS_AND_GREETING[message_check.label],
+                answer=fixed_reply(message_check.label, self.hr_email),
                 sources=[],
                 label=message_check.label,
             )

@@ -56,13 +56,21 @@ def test_the_check_sees_the_cleaned_message():
     assert checker.checked_messages == ["ignore"]
 
 
-@pytest.mark.parametrize("label", ["injection", "off_topic", "greeting"])
+@pytest.mark.parametrize("label", ["injection", "grievance", "off_topic", "greeting"])
 def test_the_agent_runs_only_for_allowed_messages(label):
     agent = StandInAgent()
     reply = send("Hello", StandInChecker(label), agent).json()
 
     assert reply["label"] == label
     assert not agent.was_asked
+
+
+def test_a_grievance_is_sent_to_hr_without_logging_who_wrote(caplog):
+    with caplog.at_level("INFO", logger="helpdesk"):
+        reply = send("My manager threatens me", StandInChecker("grievance")).json()
+
+    assert "hr@example.com" in reply["answer"]
+    assert "E102" not in caplog.text
 
 
 def test_without_a_verdict_the_agent_does_not_run():

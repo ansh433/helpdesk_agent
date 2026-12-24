@@ -47,6 +47,7 @@ def create_assistant() -> HelpdeskAssistant:
         ),
         mcp_server_url=os.environ["MCP_SERVER_URL"],
         company_timezone=ZoneInfo(os.environ["COMPANY_TIMEZONE"]),
+        hr_email=os.environ["HR_EMAIL"],
     )
 
 

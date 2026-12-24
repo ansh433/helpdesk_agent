@@ -55,4 +55,5 @@ def create_stand_in_assistant(checker=None, agent=None):
         policies_search=lambda query: PolicySearchResults(results=[]),
         mcp_server_url="http://unused",
         company_timezone=ZoneInfo("Asia/Kolkata"),
+        hr_email="hr@example.com",
     )

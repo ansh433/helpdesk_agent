@@ -106,6 +106,7 @@ services:
       # The login page's demo buttons use it.
       DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
       OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
+      HR_EMAIL: ${HR_EMAIL:-hr@example.com}
       COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}
     ports:
       - "127.0.0.1:8000:8000"

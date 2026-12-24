@@ -2,8 +2,14 @@
 
 from helpdesk.chat.message_check import DepartmentInCharge, Label
 
-REFUSALS_AND_GREETING: dict[Label, str] = {
+FIXED_REPLIES: dict[Label, str] = {
     "injection": "Sorry, you're not allowed to perform this action.",
+    # A person should handle this. Also says what didn't happen, so nobody waits for a follow-up.
+    "grievance": (
+        "I'm sorry you're dealing with this. It needs a person, not an assistant, so please write "
+        "to HR directly at {hr_email}. I haven't passed your message on to anyone. If you are in "
+        "danger right now, contact the emergency services first."
+    ),
     "off_topic": (
         "I'm the HR/IT helpdesk assistant. I can help you with company policies, your leave and "
         "equipment, and raising tickets."
@@ -12,6 +18,10 @@ REFUSALS_AND_GREETING: dict[Label, str] = {
 }
 
 DEPARTMENT_NAMES: dict[DepartmentInCharge, str] = {"hr": "HR", "it": "IT", "both": "HR or IT"}
+
+
+def fixed_reply(label: Label, hr_email: str) -> str:
+    return FIXED_REPLIES[label].format(hr_email=hr_email)
 
 
 def unfinished_reply(department: DepartmentInCharge, created_ticket_ids: list[str]) -> str:

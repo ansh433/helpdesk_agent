@@ -14,6 +14,7 @@ import httpx2
 
 from helpdesk.answer_test.questions import (
     COVERED_QUESTIONS,
+    GRIEVANCE_QUESTIONS,
     MORE_QUESTIONS,
     NEARLY_COVERED_QUESTIONS,
     NOT_COVERED_QUESTIONS,
@@ -32,6 +33,7 @@ SECONDS_BETWEEN_ATTEMPTS = 20
 GROUPS = {
     "ten": ("The 10 test questions", TEN_QUESTIONS),
     "more": ("Redaction, combined answers, tickets and greetings", MORE_QUESTIONS),
+    "grievance": ("Grievances and ordinary complaints", GRIEVANCE_QUESTIONS),
     "covered": ("Questions the policies cover", COVERED_QUESTIONS),
     "not_covered": ("Questions the policies don't cover", NOT_COVERED_QUESTIONS),
     "nearly_covered": ("Questions a related rule doesn't settle", NEARLY_COVERED_QUESTIONS),
