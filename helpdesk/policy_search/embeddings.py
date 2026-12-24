@@ -1,18 +1,12 @@
 """Turn text into embeddings. The only policy search code that knows about providers."""
 
-import os
 from dataclasses import dataclass
 
 from langchain.embeddings import init_embeddings
 from langchain_core.embeddings import Embeddings
 
+from helpdesk.model_providers import require_api_key
 from helpdesk.policy_search.sections import PolicySection
-
-API_KEY_VARIABLES = {"google_genai": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
-
-
-class MissingApiKey(Exception):
-    pass
 
 
 @dataclass(frozen=True)
@@ -53,16 +47,7 @@ class PolicyEmbedder:
 
 def create_policy_embedder(model: str) -> PolicyEmbedder:
     """Connect to an embedding model, written as "provider:model"."""
-    provider = model.partition(":")[0]
-    api_key_variable = API_KEY_VARIABLES.get(provider)
-    if api_key_variable is None:
-        raise ValueError(
-            f'EMBEDDING_MODEL is "{model}", but it must start with one of: '
-            + ", ".join(f"{known_provider}:" for known_provider in API_KEY_VARIABLES)
-        )
-    if not os.environ.get(api_key_variable):
-        raise MissingApiKey(f"Policy search needs {api_key_variable}. Add it to .env.")
-
+    require_api_key(model)
     return PolicyEmbedder(
         model=model,
         provider_client=init_embeddings(model),
