@@ -46,7 +46,7 @@ function createLoudnessMeter(microphone) {
   audio.createMediaStreamSource(microphone).connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   // Normal speech averages around 0.1, so it is scaled up to fill most of the range.
-  const speechScale = 6;
+  const speechScale = 4;
   return {
     read() {
       analyser.getFloatTimeDomainData(samples);
