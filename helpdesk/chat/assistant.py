@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import assert_never
+from typing import Any, assert_never
 from zoneinfo import ZoneInfo
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -17,18 +17,25 @@ from helpdesk.chat.message_check import DepartmentInCharge, Label, MessageChecke
 from helpdesk.chat.message_cleanup import CleanedMessage
 from helpdesk.chat.records_tools import connect_records_tools
 from helpdesk.chat.redaction import Redactor
+from helpdesk.mcp_server.equipment import EmployeeEquipment, assets_get_assigned
+from helpdesk.mcp_server.leave import EmployeeLeave, leave_get_balance
 from helpdesk.policy_search import tool as policy_search
 from helpdesk.policy_search.tool import PoliciesSearch, PolicyPassage
 from helpdesk.tickets import tool as tickets
-from helpdesk.tickets.tool import create_tickets_create
+from helpdesk.tickets.tool import CreatedTicket, create_tickets_create
 
 logger = logging.getLogger(__name__)
 
 
 class ChatReply(BaseModel):
+    """Everything but the answer comes from the tools, so the user can compare the two."""
+
     answer: str
-    sources: list[Source]
     label: Label
+    sources: list[Source] = []
+    leave: list[EmployeeLeave] = []
+    equipment: list[EmployeeEquipment] = []
+    created_tickets: list[CreatedTicket] = []
 
 
 @dataclass(frozen=True)
@@ -36,7 +43,23 @@ class ToolRecord:
     """What the tools really did during one request, to check the answer against."""
 
     passages: list[PolicyPassage] = field(default_factory=list)
-    created_ticket_ids: list[str] = field(default_factory=list)
+    leave: list[EmployeeLeave] = field(default_factory=list)
+    equipment: list[EmployeeEquipment] = field(default_factory=list)
+    created_tickets: list[CreatedTicket] = field(default_factory=list)
+
+    def remember_employee_record(self, tool_name: str, record: dict[str, Any]) -> None:
+        """A record from a tool that isn't listed here is still used, but only in the answer."""
+        match tool_name:
+            case leave_get_balance.__name__:
+                add_if_new(self.leave, EmployeeLeave.model_validate(record))
+            case assets_get_assigned.__name__:
+                add_if_new(self.equipment, EmployeeEquipment.model_validate(record))
+
+
+def add_if_new[Record](records: list[Record], record: Record) -> None:
+    """The agent may look up the same person twice."""
+    if record not in records:
+        records.append(record)
 
 
 @dataclass(frozen=True)
@@ -70,9 +93,7 @@ class HelpdeskAssistant:
         )
         if message_check.label != "allowed":
             return ChatReply(
-                answer=fixed_reply(message_check.label, self.hr_email),
-                sources=[],
-                label=message_check.label,
+                answer=fixed_reply(message_check.label, self.hr_email), label=message_check.label
             )
         return await self._ask_agent(message.text, message_check.department, caller, access_token)
 
@@ -82,7 +103,10 @@ class HelpdeskAssistant:
         tool_record = ToolRecord()
         try:
             async with connect_records_tools(
-                self.mcp_server_url, access_token, self.agent.tool_timeout_seconds
+                self.mcp_server_url,
+                access_token,
+                self.agent.tool_timeout_seconds,
+                tool_record.remember_employee_record,
             ) as records_tools:
                 outcome = await self.agent.answer(
                     question,
@@ -95,20 +119,31 @@ class HelpdeskAssistant:
                 )
         except Exception:
             # Without this, someone whose ticket was created would be told to try again.
-            if not tool_record.created_ticket_ids:
+            if not tool_record.created_tickets:
                 raise
             logger.exception("Failed after creating a ticket")
             outcome = TurnCapReached()
 
         match outcome:
             case TurnCapReached():
-                answer = unfinished_reply(department, tool_record.created_ticket_ids)
-                return ChatReply(answer=answer, sources=[], label="allowed")
+                ticket_ids = [ticket.ticket_id for ticket in tool_record.created_tickets]
+                return ChatReply(
+                    answer=unfinished_reply(department, ticket_ids),
+                    label="allowed",
+                    created_tickets=tool_record.created_tickets,
+                )
             case AgentAnswer(text):
                 checked = remove_unsupported_citations(text, tool_record.passages)
                 if checked.removed_citations:
                     logger.warning("Removed citations: %s", checked.removed_citations)
-                return ChatReply(answer=checked.answer, sources=checked.sources, label="allowed")
+                return ChatReply(
+                    answer=checked.answer,
+                    label="allowed",
+                    sources=checked.sources,
+                    leave=tool_record.leave,
+                    equipment=tool_record.equipment,
+                    created_tickets=tool_record.created_tickets,
+                )
             case _:
                 assert_never(outcome)
 
@@ -124,6 +159,6 @@ def create_policies_search_tool(search: PoliciesSearch, tool_record: ToolRecord)
 
 def create_ticket_tool(caller: Identity, tool_record: ToolRecord) -> BaseTool:
     return StructuredTool.from_function(
-        coroutine=create_tickets_create(caller.employee_id, tool_record.created_ticket_ids.append),
+        coroutine=create_tickets_create(caller.employee_id, tool_record.created_tickets.append),
         description=tickets.DESCRIPTION,
     )

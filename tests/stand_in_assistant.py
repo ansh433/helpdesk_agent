@@ -32,16 +32,18 @@ class BrokenChecker:
 class StandInAgent:
     tool_timeout_seconds = 1
 
-    def __init__(self, outcome=AgentAnswer("Yes."), tickets_first=False):
+    def __init__(self, outcome=AgentAnswer("Yes."), ticket_title=None):
         self.outcome = outcome
-        self.tickets_first = tickets_first
+        self.ticket_title = ticket_title
         self.was_asked = False
 
     async def answer(self, question, tools, today):
         self.was_asked = True
-        if self.tickets_first:
+        if self.ticket_title:
             [tickets_create] = [tool for tool in tools if tool.name == "tickets_create"]
-            await tickets_create.ainvoke({"title": "a", "description": "b", "department": "it"})
+            await tickets_create.ainvoke(
+                {"title": self.ticket_title, "description": "b", "department": "it"}
+            )
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome

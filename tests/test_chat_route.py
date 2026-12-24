@@ -31,7 +31,14 @@ def send(message, checker=None, agent=None, token=VALID_TOKEN):
 
 
 def test_an_allowed_message_gets_the_agents_answer():
-    assert send("Hi?").json() == {"answer": "Yes.", "sources": [], "label": "allowed"}
+    assert send("Hi?").json() == {
+        "answer": "Yes.",
+        "label": "allowed",
+        "sources": [],
+        "leave": [],
+        "equipment": [],
+        "created_tickets": [],
+    }
 
 
 def test_a_bad_token_never_reaches_a_model():
@@ -80,10 +87,16 @@ def test_without_a_verdict_the_agent_does_not_run():
     assert not agent.was_asked
 
 
-def test_the_answer_is_redacted():
-    agent = StandInAgent(AgentAnswer("Call +91 90000 00301."))
+def test_everything_in_the_reply_is_redacted():
+    agent = StandInAgent(
+        AgentAnswer("Call +91 90000 00301."), ticket_title="Call me on 90000 00102"
+    )
+    reply = send("Hi?", agent=agent).json()
 
-    assert send("Hi?", agent=agent).json()["answer"] == "Call [PHONE]."
+    assert reply["answer"] == "Call [PHONE]."
+    assert reply["created_tickets"] == [
+        {"ticket_id": "T1001", "title": "Call me on [PHONE]", "department": "it", "status": "open"}
+    ]
 
 
 @pytest.mark.parametrize(
@@ -97,10 +110,11 @@ def test_the_turn_cap_reply_names_the_department(department, named):
 
 @pytest.mark.parametrize("outcome", [TurnCapReached(), TimeoutError()])
 def test_a_created_ticket_is_never_hidden_by_a_failure(outcome):
-    reply = send("Hi?", agent=StandInAgent(outcome, tickets_first=True))
+    reply = send("Hi?", agent=StandInAgent(outcome, ticket_title="Broken screen"))
 
     assert reply.status_code == 200
     assert "T1001" in reply.json()["answer"]
+    assert reply.json()["created_tickets"][0]["ticket_id"] == "T1001"
 
 
 def test_a_failure_without_a_ticket_says_try_later():
