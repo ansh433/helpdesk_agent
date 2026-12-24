@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from helpdesk.database_setup.sample_data import SAMPLE_DATA_FOLDER
 from helpdesk.login.demo_accounts import DEMO_ACCOUNTS
 from helpdesk.page.routes import add_page
+from helpdesk.page.shortcuts import SHORTCUTS
 
 
 def test_the_page_and_its_settings_are_served():
@@ -22,6 +23,13 @@ def test_the_page_and_its_settings_are_served():
     assert "<title>HR/IT helpdesk</title>" in client.get("/").text
     assert client.get("/page.js").status_code == 200
     assert client.get("/page-settings").json()["is_voice_available"] is False
+
+
+def test_shortcuts_are_found_by_what_follows_the_slash():
+    commands = [shortcut.command for shortcut in SHORTCUTS]
+
+    assert all(command.startswith("/") and command.islower() for command in commands)
+    assert len(set(commands)) == len(commands)
 
 
 def test_demo_buttons_match_the_sample_employees():
