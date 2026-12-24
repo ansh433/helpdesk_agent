@@ -54,7 +54,7 @@ class HelpdeskAssistant:
     ) -> ChatReply:
         """The only way out: every reply is redacted here, including fixed ones."""
         reply = await self._write_reply(message, caller, access_token)
-        return reply.model_copy(update={"answer": self.redactor.redact(reply.answer)})
+        return self.redactor.redact_every_text(reply)
 
     async def _write_reply(
         self, message: CleanedMessage, caller: Identity, access_token: str
