@@ -22,10 +22,12 @@ x-mcp-database-connection: &mcp-database-connection
 x-token-signing-key: &token-signing-key
   TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:-helpdesk-local-only-token-signing-key}
 
-# Which embedding model policy search uses, and how much it returns.
-x-policy-search: &policy-search
+x-provider-keys: &provider-keys
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+# Which embedding model policy search uses, and how much it returns.
+x-policy-search: &policy-search
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-google_genai:gemini-embedding-2}
   POLICY_SEARCH_MAX_RESULTS: ${POLICY_SEARCH_MAX_RESULTS:-4}
   POLICY_SEARCH_MIN_SIMILARITY: ${POLICY_SEARCH_MIN_SIMILARITY:-0.64}
@@ -71,13 +73,13 @@ services:
       database_setup:
         condition: service_completed_successfully
 
-  # Needs an API key in .env. Skips the work when the policies haven't changed.
+  # Needs an API key in .env, like the app. Skips the work when the policies haven't changed.
   policy_index:
     image: helpdesk-agent
     pull_policy: never
     command: python -m helpdesk.policy_search.index
     environment:
-      <<: [*database-connection, *policy-search]
+      <<: [*database-connection, *provider-keys, *policy-search]
     depends_on:
       database_setup:
         condition: service_completed_successfully
@@ -87,8 +89,17 @@ services:
     pull_policy: never
     command: python -m helpdesk
     environment:
-      <<: [*database-connection, *database-timeouts, *token-signing-key]
+      <<: [*database-connection, *database-timeouts, *token-signing-key, *provider-keys, *policy-search]
       TOKEN_LIFETIME_MINUTES: ${TOKEN_LIFETIME_MINUTES:-60}
+      MCP_SERVER_URL: http://mcp-server:8001/mcp
+      MESSAGE_CHECK_MODEL: ${MESSAGE_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
+      AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
+      MAX_AGENT_TURNS: ${MAX_AGENT_TURNS:-5}
+      TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-15}
+      MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-2000}
+      OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
+      COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -97,8 +108,10 @@ services:
       timeout: 3s
       retries: 30
     depends_on:
-      database_setup:
+      policy_index:
         condition: service_completed_successfully
+      mcp-server:
+        condition: service_healthy
 
   # Not published to the host: only the app calls it. Hyphen, because host names can't have "_".
   mcp-server:
@@ -127,10 +140,27 @@ services:
     image: helpdesk-agent
     command: python -m helpdesk.search_test
     environment:
-      <<: [*database-connection, *policy-search]
+      <<: [*database-connection, *provider-keys, *policy-search]
     depends_on:
       policy_index:
         condition: service_completed_successfully
+
+  # Ask the running helpdesk every test question with the real model. Raises one real ticket.
+  # The free tier makes this take several minutes; add "--group ten" for only the 10 questions:
+  #   docker compose run --build --rm answer_test
+  answer_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.answer_test
+    environment:
+      APP_URL: http://app:8000
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
+    depends_on:
+      app:
+        condition: service_healthy
 
   # Run all tests, including the ones that need the running services, with:
   #   docker compose run --build --rm tests
