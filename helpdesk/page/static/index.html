@@ -2,62 +2,125 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#123f35" />
     <title>HR/IT helpdesk</title>
     <link rel="icon" href="data:," />
+    <link rel="preload" href="fonts/source-sans-3-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="page.css" />
     <script type="module" src="page.js"></script>
   </head>
   <body>
     <main id="login-view" class="login" hidden>
       <h1>HR/IT helpdesk</h1>
-      <p class="intro">Ask about company policies, your leave and your equipment.</p>
+      <p class="quiet">Ask about company policies, your leave and your equipment.</p>
 
       <section aria-labelledby="demo-heading">
-        <h2 id="demo-heading">Try it as</h2>
-        <div id="demo-buttons" class="demo-buttons"></div>
+        <h2 id="demo-heading">Continue as</h2>
+        <div id="demo-buttons" class="people"></div>
       </section>
 
-      <form id="login-form">
-        <h2>Or log in</h2>
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="username" required />
-        <label for="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="current-password"
-          required
-        />
-        <button type="submit" class="primary">Log in</button>
-      </form>
+      <details id="email-login">
+        <summary>Use email and password</summary>
+        <form id="login-form">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required />
+          <label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit" class="button primary">Log in</button>
+        </form>
+      </details>
       <p id="login-error" class="error" role="alert"></p>
     </main>
 
-    <div id="chat-view" class="chat" hidden>
-      <header>
-        <h1>HR/IT helpdesk</h1>
+    <div id="workspace" class="workspace" hidden>
+      <aside class="sidebar">
+        <h1>Helpdesk</h1>
         <p id="logged-in-as"></p>
+        <nav id="topics" aria-label="Topics">
+          <button type="button" class="topic" data-topic="all" data-title="All questions" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v11h-9l-4 3.5V17H4z" /></svg>
+            All questions <span class="count"></span>
+          </button>
+          <button type="button" class="topic" data-topic="policies" data-title="Policies" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3.5h9l4 4v13H6zM9 11h7M9 15h7" />
+            </svg>
+            Policies <span class="count"></span>
+          </button>
+          <button type="button" class="topic" data-topic="leave" data-title="Leave" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4" />
+            </svg>
+            Leave <span class="count"></span>
+          </button>
+          <button type="button" class="topic" data-topic="equipment" data-title="Equipment" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5.5h14v10H5zM2.5 19h19" />
+            </svg>
+            Equipment <span class="count"></span>
+          </button>
+          <button type="button" class="topic" data-topic="tickets" data-title="Tickets" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3.5 7h17v3.5a1.8 1.8 0 0 0 0 3.5v3.5h-17V14a1.8 1.8 0 0 0 0-3.5zM14.5 7v10.5"
+              />
+            </svg>
+            Tickets <span class="count"></span>
+          </button>
+        </nav>
         <button id="log-out" type="button">Log out</button>
-      </header>
+      </aside>
 
-      <main id="messages" class="messages" role="log" tabindex="0" aria-label="Messages">
-        <p class="intro">
-          Ask one complete question at a time. Each is answered on its own, without looking back at
-          earlier ones.
-        </p>
-      </main>
+      <main class="conversation">
+        <header>
+          <h2 id="topic-title">All questions</h2>
+          <p class="quiet">Each question is answered on its own. Logging out clears this page.</p>
+        </header>
 
-      <form id="message-form" class="composer">
-        <p id="recording-status" class="recording-status" role="status"></p>
-        <div class="composer-row">
-          <label for="message" class="visually-hidden">Your question</label>
-          <textarea id="message" rows="1" placeholder="Type your question" required></textarea>
-          <button id="microphone" type="button" hidden>Speak</button>
-          <button id="send" type="submit" class="primary">Send</button>
+        <div id="messages" class="messages" role="log" tabindex="0" aria-label="Messages">
+          <section id="introduction" class="introduction">
+            <h3 id="greeting"></h3>
+            <p class="quiet">
+              Ask about company rules, your own leave and equipment, or for a ticket. Put everything
+              in one question, because earlier ones aren't looked at.
+            </p>
+            <div id="starters" class="starters"></div>
+          </section>
+          <p id="empty-topic" class="empty-topic quiet" hidden>Nothing here yet.</p>
         </div>
-      </form>
+
+        <form id="message-form" class="composer">
+          <div id="shortcut-menu" class="shortcut-menu" role="listbox" aria-label="Shortcuts" hidden></div>
+          <label for="message" class="visually-hidden">Your question</label>
+          <textarea
+            id="message"
+            rows="1"
+            placeholder="Ask HR or IT, or type / for shortcuts"
+            aria-controls="shortcut-menu"
+            required
+          ></textarea>
+          <p id="composer-problem" class="error" role="alert"></p>
+          <div class="composer-tools">
+            <button id="microphone" type="button" class="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+              </svg>
+              <span id="microphone-label">Speak</span>
+            </button>
+            <span class="send-hint quiet">Enter to send</span>
+            <button id="send" type="submit" class="button primary" aria-label="Send">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+            </button>
+          </div>
+        </form>
+      </main>
     </div>
   </body>
 </html>

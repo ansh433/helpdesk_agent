@@ -1,12 +1,41 @@
+@font-face {
+  font-family: "Source Sans 3";
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/source-sans-3-latin.woff2") format("woff2");
+}
+
+/* Only fetched when needed, for example for the rupee sign. */
+@font-face {
+  font-family: "Source Sans 3";
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/source-sans-3-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C4;
+}
+
 :root {
-  --ink: #1c2622;
-  --quiet-ink: #57645e;
-  --page: #f4f6f3;
+  color-scheme: light;
+
+  --ink: #1b1f1e;
+  --quiet-ink: #5a6461;
   --surface: #ffffff;
-  --line: #cfd8d2;
+  --soft: #eef3f1;
+  --line: #d9dedc;
+  --control-line: #7d8985;
   --accent: #17594a;
-  --accent-soft: #dfece6;
-  --alert: #ad2e24;
+  --sidebar: #123f35;
+  --sidebar-ink: #dbe8e3;
+  --highlight: #fbe7a1;
+  --alert: #a3242b;
+
+  /* 14, 16, 20 and 28 pixels. Nothing in between. */
+  --small: 0.875rem/1.25rem "Source Sans 3", system-ui, sans-serif;
+  --body: 1rem/1.5rem "Source Sans 3", system-ui, sans-serif;
+  --title: 1.25rem/1.625rem "Source Sans 3", system-ui, sans-serif;
+  --page-title: 1.75rem/2.125rem "Source Sans 3", system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 * {
@@ -19,15 +48,27 @@
 
 body {
   margin: 0;
-  background: var(--page);
+  background: var(--surface);
   color: var(--ink);
-  font: 1rem/1.5 system-ui, sans-serif;
+  font: var(--body);
+  -webkit-tap-highlight-color: transparent;
 }
 
 h1,
 h2,
-p {
+h3,
+p,
+dl,
+dd,
+blockquote {
   margin: 0;
+}
+
+strong,
+h1,
+h2,
+h3 {
+  font-weight: 600;
 }
 
 button,
@@ -38,45 +79,35 @@ textarea {
 }
 
 button {
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
   cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-  border-color: var(--accent);
+  touch-action: manipulation;
 }
 
 button:disabled {
-  opacity: 0.5;
   cursor: default;
 }
 
-button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #ffffff;
-}
-
-input,
-textarea {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
+svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.intro {
+.quiet {
   color: var(--quiet-ink);
 }
 
@@ -92,22 +123,131 @@ textarea {
   clip-path: inset(50%);
 }
 
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  opacity: 0.45;
+}
+
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: #ffffff;
+  font: var(--small);
+  font-weight: 600;
+}
+
+/* A finger leaves hover styles stuck on, so only a mouse gets them. */
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled),
+  .person:hover,
+  .shortcut-menu button:hover {
+    background: var(--soft);
+  }
+
+  .button.primary:hover:not(:disabled) {
+    background: var(--sidebar);
+  }
+
+  .topic:hover:not([aria-pressed="true"]) {
+    background: rgb(255 255 255 / 10%);
+  }
+
+  .citation:hover,
+  #log-out:hover {
+    text-decoration: underline;
+  }
+}
+
 /* Login */
 
 .login {
-  max-width: 26rem;
+  width: min(26rem, 100%);
   margin: 0 auto;
   padding: 12vh 1.25rem 2rem;
 }
 
 .login h1 {
-  font-size: 1.75rem;
-  line-height: 1.2;
+  margin-bottom: 0.25rem;
+  font: var(--page-title);
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .login h2 {
-  margin: 2rem 0 0.75rem;
-  font-size: 1rem;
+  margin: 2rem 0 0.5rem;
+  color: var(--quiet-ink);
+  font: var(--small);
+}
+
+.people {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  transition: background-color 150ms ease;
+}
+
+.person:focus-visible {
+  outline-offset: -2px;
+}
+
+.person + .person {
+  border-top: 1px solid var(--line);
+}
+
+.person strong,
+.person .quiet {
+  display: block;
+}
+
+.person .quiet {
+  font: var(--small);
+}
+
+.login details {
+  margin-top: 0.75rem;
+}
+
+.login summary {
+  width: fit-content;
+  padding: 0.625rem 0;
+  cursor: pointer;
 }
 
 .login label {
@@ -115,156 +255,490 @@ textarea {
   margin: 0.75rem 0 0.25rem;
 }
 
-.login form button {
+.login input {
   width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.375rem;
+}
+
+.login form .button {
   margin: 1rem 0;
 }
 
-.demo-buttons {
+/* Sidebar */
+
+.workspace {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-}
-
-.demo-buttons span {
-  display: block;
-  color: var(--quiet-ink);
-  font-size: 0.875rem;
-}
-
-/* Chat */
-
-.chat {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: 14.25rem minmax(0, 1fr);
   height: 100dvh;
 }
 
-.chat header {
+.sidebar {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.875rem 0.625rem;
+  background: var(--sidebar);
+  color: var(--sidebar-ink);
+}
+
+.sidebar :focus-visible {
+  outline-color: #ffffff;
+}
+
+.sidebar h1 {
+  padding: 0 0.5rem;
+  color: #ffffff;
+  font: var(--title);
+  font-weight: 600;
+}
+
+.sidebar p {
+  padding: 0 0.5rem 1rem;
+  font: var(--small);
+}
+
+.topic {
+  display: flex;
   align-items: center;
-  gap: 0 1rem;
-  padding: 0.5rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
 }
 
-.chat h1 {
-  font-size: 1.125rem;
+.topic[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
 }
 
-#logged-in-as {
+.topic .count {
   margin-left: auto;
-  color: var(--quiet-ink);
-  font-size: 0.875rem;
+  font: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+
+#log-out {
+  min-height: 2.75rem;
+  margin-top: auto;
+  padding: 0 0.5rem;
+  white-space: nowrap;
+}
+
+/* Conversation */
+
+.conversation {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.conversation header {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.conversation h2,
+.introduction h3 {
+  font: var(--title);
+  font-weight: 600;
+}
+
+.conversation header p {
+  font: var(--small);
 }
 
 .messages {
-  flex: 1;
+  display: flex;
+  position: relative;
+  flex-direction: column;
   overflow-y: auto;
-  padding: 1.5rem max(1.25rem, calc(50% - 22rem));
+  overscroll-behavior: contain;
+  padding: 0.75rem 0;
 }
 
-.question,
-.reply {
-  width: fit-content;
-  max-width: 85%;
-  margin-top: 1.25rem;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  overflow-wrap: anywhere;
+.messages:focus-visible {
+  outline-offset: -2px;
 }
 
-.question {
-  margin-left: auto;
-  background: var(--accent-soft);
+/* Keeps a short conversation next to the message box. */
+.messages::before {
+  margin-top: auto;
+  content: "";
 }
 
-.reply {
-  border: 1px solid var(--line);
-  background: var(--surface);
+.introduction,
+.empty-topic {
+  padding: 0 1.25rem 0.5rem;
 }
 
-.reply.failed {
-  border-color: var(--alert);
+.introduction p {
+  max-width: 38rem;
 }
 
-.message-text {
-  white-space: pre-wrap;
-}
-
-.note {
-  color: var(--quiet-ink);
-  font-size: 0.875rem;
-}
-
-.sources {
-  margin: 0.75rem 0 0;
-  padding: 0.5rem 0 0;
-  border-top: 1px solid var(--line);
-  color: var(--quiet-ink);
-  font-size: 0.875rem;
-  list-style: none;
-}
-
-.reply audio {
-  display: block;
-  width: 20rem;
-  max-width: 100%;
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.75rem;
 }
 
-.composer {
-  padding: 0.75rem max(1.25rem, calc(50% - 22rem)) 1.25rem;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+.exchange {
+  flex: none;
 }
 
-.composer-row {
+.message {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 40rem);
+  gap: 0.75rem;
+  padding: 0.5rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.from-helpdesk {
+  animation: appear 200ms var(--ease-out);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.from-helpdesk .avatar {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.byline {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: baseline;
+}
+
+.byline span {
+  font: var(--small);
+}
+
+.tag {
+  padding: 0 0.3125rem;
+  border-radius: 0.25rem;
+  background: var(--soft);
+  color: var(--quiet-ink);
+}
+
+.text {
+  white-space: pre-wrap;
+}
+
+.body > * + * {
+  margin-top: 0.75rem;
+}
+
+.refused .body,
+.failed .body > p {
+  color: var(--alert);
+}
+
+.citation {
+  margin: 0 0.125rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--soft);
+  color: var(--accent);
+  font: var(--small);
+}
+
+.listening {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
 
+.loudness {
+  display: flex;
+  gap: 3px;
+  height: 1.25rem;
+}
+
+.loudness i {
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(calc(0.15 + var(--level, 0) * var(--share, 0.85)));
+}
+
+.loudness i:nth-child(odd) {
+  --share: 0.5;
+}
+
+.loudness i:nth-child(3n) {
+  --share: 0.7;
+}
+
+/* What the answer is based on */
+
+.body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.body caption {
+  padding-bottom: 0.25rem;
+  text-align: left;
+}
+
+.body th,
+.body td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.body th {
+  color: var(--quiet-ink);
+  font: var(--small);
+}
+
+.figures :is(th, td):not(:first-child) {
+  padding-right: 0;
+  text-align: right;
+}
+
+.figures td:last-child,
+.ticket dd {
+  font-weight: 600;
+}
+
+.ticket div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticket dd {
+  text-align: right;
+}
+
+.quotes summary {
+  width: fit-content;
+  padding: 0.25rem 0;
+  color: var(--quiet-ink);
+  font: var(--small);
+  cursor: pointer;
+}
+
+.quotes blockquote {
+  margin-top: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.quotes blockquote > * + * {
+  margin-top: 0.25rem;
+}
+
+.quotes footer {
+  color: var(--quiet-ink);
+  font: var(--small);
+}
+
+.pointed-at {
+  animation: point-at 1200ms ease;
+}
+
+@keyframes point-at {
+  0%,
+  60% {
+    background: var(--highlight);
+  }
+}
+
+/* Message box */
+
+.composer {
+  position: relative;
+  margin: 0 1.25rem 1rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.5rem;
+}
+
+.composer:has(textarea:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .composer textarea {
-  flex: 1;
-  min-width: 0;
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
   max-height: 10rem;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  outline: 0;
+  background: none;
   resize: none;
   field-sizing: content;
 }
 
-.recording-status:not(:empty) {
-  margin-bottom: 0.5rem;
-  color: var(--alert);
+.composer textarea::placeholder {
+  color: var(--quiet-ink);
+  opacity: 1;
+}
+
+.composer .error:not(:empty) {
+  padding: 0 0.875rem 0.5rem;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.375rem 0.375rem;
+}
+
+.composer-tools .button {
+  padding: 0 0.75rem;
+}
+
+#microphone {
+  border-color: transparent;
 }
 
 #microphone.recording {
-  border-color: var(--alert);
   background: var(--alert);
   color: #ffffff;
 }
 
-@media (max-width: 30rem) {
+.send-hint {
+  font: var(--small);
+}
+
+#send {
+  margin-left: auto;
+}
+
+/* It opens many times a day and from the keyboard, so it isn't animated. */
+.shortcut-menu {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 0.375rem);
+  left: -1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(12 42 34 / 14%);
+}
+
+.shortcut-menu button {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.875rem;
+}
+
+.shortcut-menu [aria-selected="true"] {
+  background: var(--soft);
+}
+
+/* Phone: topics become a row on top */
+
+@media (max-width: 47.5rem) {
+  .login {
+    padding-top: 8vh;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 0.5rem;
+    align-items: center;
+    padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.5rem;
+  }
+
+  .sidebar p,
+  .sidebar svg,
+  .conversation header,
+  .send-hint {
+    display: none;
+  }
+
+  #topics {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 0.25rem;
+    overflow-x: auto;
+    margin: 0 -0.75rem;
+    padding: 0.125rem 0.75rem;
+    scrollbar-width: none;
+  }
+
+  .topic {
+    flex: none;
+    width: auto;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+  }
+
   #log-out {
-    margin-left: auto;
+    margin-top: 0;
   }
 
-  #logged-in-as {
-    order: 1;
-    flex-basis: 100%;
+  .conversation {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .composer-row {
-    flex-wrap: wrap;
+  .message {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.625rem;
+    padding: 0.5rem 0.875rem;
   }
 
-  .composer textarea {
-    flex-basis: 100%;
+  .introduction,
+  .empty-topic {
+    padding: 0 0.875rem 0.5rem;
   }
 
-  .composer button {
-    flex: 1;
+  .composer {
+    margin: 0 0.625rem calc(0.625rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+
+  .from-helpdesk {
+    animation: none;
+  }
+
+  .loudness {
+    display: none;
   }
 }
