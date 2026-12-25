@@ -32,12 +32,17 @@ class PolicySearchResults(BaseModel):
     message: str | None = None
 
 
+# Search compares meanings, so a few keywords match worse than the sentence the user wrote.
+Query = Annotated[
+    str, Field(description="The question to look up, as a full sentence in the user's own words.")
+]
+PoliciesSearch = Callable[[str], PolicySearchResults]
+
+
 def create_policies_search(
     embedder: PolicyEmbedder, max_results: int, min_similarity: float
-) -> Callable[[str], PolicySearchResults]:
-    def policies_search(
-        query: Annotated[str, Field(description="The question to look up.")],
-    ) -> PolicySearchResults:
+) -> PoliciesSearch:
+    def policies_search(query: Query) -> PolicySearchResults:
         with psycopg.connect() as connection:
             ranked_sections = rank_sections_by_similarity(connection, embedder, query)
 

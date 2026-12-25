@@ -5,7 +5,8 @@ import sys
 
 import psycopg
 
-from helpdesk.policy_search.embeddings import MissingApiKey, create_policy_embedder
+from helpdesk.model_providers import MissingApiKey
+from helpdesk.policy_search.embeddings import create_policy_embedder
 from helpdesk.policy_search.search import (
     PoliciesNotIndexed,
     RankedSection,

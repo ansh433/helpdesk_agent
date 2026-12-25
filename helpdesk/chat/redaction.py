@@ -1,0 +1,66 @@
+"""Hide private details in text that is about to leave the helpdesk."""
+
+import re
+from dataclasses import dataclass
+
+# What people put between groups of digits. Never a line break, which starts something new.
+SEPARATOR = r"[ \t\u00a0\u2009\u202f.()\u2010-\u2015-]{0,3}"
+
+EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
+
+# Checked in this order, so a longer number isn't mistaken for a shorter kind.
+PRIVATE_NUMBERS = [
+    # Card: 4-4-4-4, or 4-6-5 for American Express, which starts with 34 or 37.
+    (
+        "[CARD]",
+        re.compile(
+            rf"(?<![\w])(?:\d{{4}}{SEPARATOR}\d{{4}}{SEPARATOR}\d{{4}}{SEPARATOR}\d{{4}}"
+            rf"|3[47]\d{{2}}{SEPARATOR}\d{{6}}{SEPARATOR}\d{{5}})(?!\w)"
+        ),
+    ),
+    # PAN: ABCDE1234F.
+    (
+        "[GOVERNMENT ID]",
+        re.compile(
+            rf"(?<![\w])[A-Z]{{5}}{SEPARATOR}\d{{4}}{SEPARATOR}[A-Z](?!\w)", re.IGNORECASE
+        ),
+    ),
+    # Phone with a country code, a mobile number of 10 digits, or a landline starting with 0.
+    (
+        "[PHONE]",
+        re.compile(
+            rf"(?<![\w])(?:\+{SEPARATOR}\d(?:{SEPARATOR}\d){{8,14}}"
+            rf"|(?:0|91{SEPARATOR})?[6-9](?:{SEPARATOR}\d){{9}}"
+            rf"|0\d{{2,4}}{SEPARATOR}\d{{3,4}}{SEPARATOR}\d{{3,4}})(?!\w)"
+        ),
+    ),
+    # Aadhaar: 1234 5678 9012.
+    (
+        "[GOVERNMENT ID]",
+        re.compile(rf"(?<![\w])\d{{4}}{SEPARATOR}\d{{4}}{SEPARATOR}\d{{4}}(?!\w)"),
+    ),
+    # Bank account, and any other number too long to be a date, an amount or a ticket.
+    ("[ACCOUNT NUMBER]", re.compile(r"(?<![\w])\d{9,19}(?!\w)")),
+]
+
+
+@dataclass(frozen=True)
+class Redactor:
+    official_emails: frozenset[str]
+
+    def redact(self, text: str) -> str:
+        redacted = EMAIL.sub(self._hide_unless_official, text)
+        for label, pattern in PRIVATE_NUMBERS:
+            redacted = pattern.sub(label, redacted)
+        return redacted
+
+    def _hide_unless_official(self, email: re.Match[str]) -> str:
+        is_official = email.group().lower() in self.official_emails
+        return email.group() if is_official else "[EMAIL]"
+
+
+def create_redactor(official_emails: str) -> Redactor:
+    """`official_emails` is a comma-separated list of company contacts that may be shown."""
+    return Redactor(
+        frozenset(email.strip().lower() for email in official_emails.split(",") if email.strip())
+    )
