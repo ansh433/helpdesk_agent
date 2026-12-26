@@ -17,10 +17,15 @@ from helpdesk.chat.redaction import create_redactor
 from helpdesk.chat.routes import create_chat_router
 from helpdesk.login.routes import create_login_router
 from helpdesk.model_providers import MissingApiKey
+from helpdesk.page.routes import add_page
 from helpdesk.policy_search.embeddings import create_policy_embedder
 from helpdesk.policy_search.tool import create_policies_search
+from helpdesk.voice.routes import create_voice_router
+from helpdesk.voice.speech_models import SpeechModels, create_speech_models
 
 PORT = 8000
+
+logger = logging.getLogger("helpdesk")
 
 
 def create_assistant() -> HelpdeskAssistant:
@@ -46,16 +51,33 @@ def create_assistant() -> HelpdeskAssistant:
     )
 
 
+def create_speech_models_if_possible() -> SpeechModels | None:
+    """Without the speech provider's key, for example when only OpenAI is used, typing still works."""
+    try:
+        return create_speech_models(
+            transcription_model=os.environ["TRANSCRIPTION_MODEL"],
+            speech_model=os.environ["SPEECH_MODEL"],
+            speech_voice=os.environ["SPEECH_VOICE"],
+            timeout_seconds=float(os.environ["MODEL_TIMEOUT_SECONDS"]),
+        )
+    except MissingApiKey as error:
+        logger.warning("Voice is off. %s", error)
+        return None
+
+
 def main() -> None:
     logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("helpdesk").setLevel(logging.INFO)
+    logger.setLevel(logging.INFO)
 
     token_signing_key = os.environ["TOKEN_SIGNING_KEY"]
+    max_message_length = int(os.environ["MAX_MESSAGE_LENGTH"])
+    max_recording_seconds = int(os.environ["MAX_RECORDING_SECONDS"])
 
     try:
         assistant = create_assistant()
     except MissingApiKey as error:
         sys.exit(f"Helpdesk not started. {error}")
+    speech_models = create_speech_models_if_possible()
 
     app = FastAPI(title="HR/IT helpdesk")
     app.include_router(
@@ -68,8 +90,25 @@ def main() -> None:
         create_chat_router(
             assistant,
             token_signing_key=token_signing_key,
-            max_message_length=int(os.environ["MAX_MESSAGE_LENGTH"]),
+            max_message_length=max_message_length,
         )
+    )
+    if speech_models is not None:
+        app.include_router(
+            create_voice_router(
+                assistant,
+                speech_models,
+                token_signing_key=token_signing_key,
+                max_message_length=max_message_length,
+                max_recording_seconds=max_recording_seconds,
+            )
+        )
+    add_page(
+        app,
+        demo_password=os.environ["DEMO_PASSWORD"],
+        max_message_length=max_message_length,
+        max_recording_seconds=max_recording_seconds,
+        is_voice_available=speech_models is not None,
     )
     uvicorn.run(app, host="0.0.0.0", port=PORT)
 

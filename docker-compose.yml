@@ -1,4 +1,5 @@
 # Start everything with: docker compose up --build
+# Then open http://localhost:8000
 
 x-database-connection: &database-connection
   PGHOST: postgres
@@ -94,10 +95,16 @@ services:
       MCP_SERVER_URL: http://mcp-server:8001/mcp
       MESSAGE_CHECK_MODEL: ${MESSAGE_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      TRANSCRIPTION_MODEL: ${TRANSCRIPTION_MODEL:-google_genai:gemini-3.5-transcribe}
+      SPEECH_MODEL: ${SPEECH_MODEL:-google_genai:gemini-3.8-flash-lite-tts}
+      SPEECH_VOICE: ${SPEECH_VOICE:-Kore}
+      MAX_RECORDING_SECONDS: ${MAX_RECORDING_SECONDS:-60}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
       MAX_AGENT_TURNS: ${MAX_AGENT_TURNS:-5}
       TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-15}
       MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-2000}
+      # The login page's demo buttons use it.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
       OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
       HR_EMAIL: ${HR_EMAIL:-hr@example.com}
       COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}

@@ -5,7 +5,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from helpdesk.access_tokens import issue_access_token
+from helpdesk.access_tokens import Role, issue_access_token
 from helpdesk.login.credentials import find_identity_by_credentials
 
 
@@ -18,6 +18,8 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in_seconds: int
+    employee_id: str
+    role: Role
 
 
 def create_login_router(token_signing_key: str, token_lifetime: timedelta) -> APIRouter:
@@ -37,6 +39,8 @@ def create_login_router(token_signing_key: str, token_lifetime: timedelta) -> AP
         return LoginResponse(
             access_token=issue_access_token(identity, token_signing_key, token_lifetime),
             expires_in_seconds=int(token_lifetime.total_seconds()),
+            employee_id=identity.employee_id,
+            role=identity.role,
         )
 
     return router

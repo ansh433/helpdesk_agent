@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HR/IT helpdesk</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="page.css" />
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <main id="login-view" class="login" hidden>
+      <h1>HR/IT helpdesk</h1>
+      <p class="intro">Ask about company policies, your leave and your equipment.</p>
+
+      <section aria-labelledby="demo-heading">
+        <h2 id="demo-heading">Try it as</h2>
+        <div id="demo-buttons" class="demo-buttons"></div>
+      </section>
+
+      <form id="login-form">
+        <h2>Or log in</h2>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required />
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        />
+        <button type="submit" class="primary">Log in</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </main>
+
+    <div id="chat-view" class="chat" hidden>
+      <header>
+        <h1>HR/IT helpdesk</h1>
+        <p id="logged-in-as"></p>
+        <button id="log-out" type="button">Log out</button>
+      </header>
+
+      <main id="messages" class="messages" role="log" tabindex="0" aria-label="Messages">
+        <p class="intro">
+          Ask one complete question at a time. Each is answered on its own, without looking back at
+          earlier ones.
+        </p>
+      </main>
+
+      <form id="message-form" class="composer">
+        <p id="recording-status" class="recording-status" role="status"></p>
+        <div class="composer-row">
+          <label for="message" class="visually-hidden">Your question</label>
+          <textarea id="message" rows="1" placeholder="Type your question" required></textarea>
+          <button id="microphone" type="button" hidden>Speak</button>
+          <button id="send" type="submit" class="primary">Send</button>
+        </div>
+      </form>
+    </div>
+  </body>
+</html>
