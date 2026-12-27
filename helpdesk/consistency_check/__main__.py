@@ -9,7 +9,6 @@ from helpdesk.consistency_check.conflicts import (
     find_half_day_conflicts,
     find_leave_allowance_conflicts,
     find_leave_year_conflicts,
-    find_urgent_contact_conflicts,
 )
 from helpdesk.consistency_check.employee_records import read_employee_records
 from helpdesk.consistency_check.policy_documents import read_policy_documents
@@ -25,7 +24,6 @@ def main() -> None:
         "Half days": find_half_day_conflicts(documents, records),
         "Leave year and no carry-over": find_leave_year_conflicts(documents, records),
         "Equipment types and limits": find_equipment_conflicts(documents, records),
-        "Urgent IT contact": find_urgent_contact_conflicts(documents, records),
     }
 
     for fact, conflicts in conflicts_by_fact.items():

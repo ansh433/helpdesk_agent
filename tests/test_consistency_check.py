@@ -10,7 +10,6 @@ from helpdesk.consistency_check.conflicts import (
     find_half_day_conflicts,
     find_leave_allowance_conflicts,
     find_leave_year_conflicts,
-    find_urgent_contact_conflicts,
 )
 from helpdesk.consistency_check.employee_records import (
     Asset,
@@ -26,7 +25,6 @@ ALL_CHECKS = [
     find_half_day_conflicts,
     find_leave_year_conflicts,
     find_equipment_conflicts,
-    find_urgent_contact_conflicts,
 ]
 
 
@@ -38,10 +36,7 @@ def documents():
 @pytest.fixture
 def records():
     return EmployeeRecords(
-        employees=[
-            Employee(row["employee_id"], row["full_name"], row["phone"], row["role"])
-            for row in read_csv_rows("employees.csv")
-        ],
+        employees=[Employee(row["employee_id"]) for row in read_csv_rows("employees.csv")],
         leave_balances=[
             LeaveBalance(
                 row["employee_id"],
@@ -72,7 +67,6 @@ def test_sample_data_and_documents_agree(find_conflicts, documents, records):
         (find_leave_year_conflicts, "leave_policy", "1 January to 31 December", "1 April to 31 March"),
         (find_leave_year_conflicts, "leave_policy", "cannot be carried over", "can be carried over"),
         (find_equipment_conflicts, "laptop_policy", "| Monitor | 1 |", "| Monitor | 2 |"),
-        (find_urgent_contact_conflicts, "vpn_guide", "+91 90000 00301", "+91 90000 00999"),
     ],
 )
 def test_changed_document_is_a_conflict(
@@ -111,15 +105,3 @@ def test_asset_outside_the_policy_is_a_conflict(asset_type, documents, records):
     changed = replace(records, assets=[*records.assets, extra_asset])
 
     assert find_equipment_conflicts(documents, changed)
-
-
-def test_changed_contact_phone_in_table_is_a_conflict(documents, records):
-    changed = replace(
-        records,
-        employees=[
-            replace(e, phone="+91 90000 00999") if e.employee_id == "E301" else e
-            for e in records.employees
-        ],
-    )
-
-    assert find_urgent_contact_conflicts(documents, changed)

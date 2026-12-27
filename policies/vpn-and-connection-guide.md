@@ -46,7 +46,7 @@ Try these steps in order:
 
 ## 5. Urgent help after hours
 
-5.1 If a connection problem is stopping urgent work outside office hours, call Sara Khan in IT on +91 90000 00301. This is a personal mobile number, so please use it only for urgent problems.
+5.1 If a connection problem is stopping urgent work outside office hours, write to the IT desk at it@example.com and say that it is urgent.
 
 ## 6. Contact
 
