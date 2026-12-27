@@ -74,7 +74,7 @@ services:
       database_setup:
         condition: service_completed_successfully
 
-  # Needs an API key in .env, like the app. Skips the work when the policies haven't changed.
+  # Needs an API key in .env, like the app. Changed policies wait for approval in policy_preview.
   policy_index:
     image: helpdesk-agent
     pull_policy: never
@@ -189,6 +189,27 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  # After editing a policy, see which answers change, then approve or reject the edit:
+  #   docker compose run --build --rm policy_preview
+  policy_preview:
+    profiles: [tools]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.policy_preview
+    environment:
+      <<: [*database-connection, *provider-keys, *policy-search]
+      AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
+      MAX_AGENT_TURNS: ${MAX_AGENT_TURNS:-5}
+      TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-15}
+      OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
+      COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}
+    depends_on:
+      policy_index:
+        condition: service_completed_successfully
 
   # Run all tests, including the ones that need the running services, with:
   #   docker compose run --build --rm tests
