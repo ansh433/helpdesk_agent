@@ -189,6 +189,7 @@ services:
   # Ask again every question that was once answered wrongly. Fails if a fixed one is wrong again:
   #   docker compose run --build --rm regression_test
   # Record a wrong answer with "add", and mark it as fixed with "fixed" (--help explains both).
+  # Fetch the tests that HR and IT saved for reported answers with "import".
   regression_test:
     profiles: [tests]
     build:
@@ -197,6 +198,7 @@ services:
     image: helpdesk-agent
     entrypoint: python -m helpdesk.regression_test
     environment:
+      <<: *database-connection
       APP_URL: http://app:8000
       DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
     volumes:

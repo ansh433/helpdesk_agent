@@ -3,6 +3,7 @@
 1. add     records a wrong answer. It is kept only if the helpdesk really gives it.
 2. fixed   marks it as fixed. It is accepted only if every answer is now right.
 3. replay  asks every recorded question again. It fails if a fixed one is wrong again.
+4. import  adds the tests that HR and IT saved for answers that employees reported.
 
 A bug that shows without the model belongs in tests/ instead, where checking it is free.
 """
@@ -21,6 +22,8 @@ from helpdesk.answer_test.running_helpdesk import ask, log_in
 from helpdesk.chat.assistant import ChatReply
 from helpdesk.chat.message_check import Label
 from helpdesk.regression_test.cases import RegressionCase, read_cases, write_cases
+from helpdesk.wrong_answer_reports.report import WrongAnswerReport
+from helpdesk.wrong_answer_reports.store import read_confirmed_reports
 
 # Low, because the free tier allows only a few model calls per minute.
 QUESTIONS_AT_ONCE = 2
@@ -42,6 +45,8 @@ def main() -> None:
             add_case(create_case(options))
         case "fixed":
             mark_as_fixed(options.id)
+        case "import":
+            import_confirmed_reports()
         case _:
             replay_cases()
 
@@ -94,6 +99,34 @@ def mark_as_fixed(case_id: str) -> None:
     fixed_case = case.model_copy(update={"fixed_on": date.today()})
     write_cases([fixed_case if case.id == case_id else case for case in cases])
     print(f"\nMarked {case_id} as fixed. From now on, replay fails if it comes back.")
+
+
+def import_confirmed_reports() -> None:
+    """These aren't asked first: a person already confirmed that the answer was wrong."""
+    cases = read_cases()
+    known_ids = {case.id for case in cases}
+    reported_cases = [create_reported_case(report) for report in read_confirmed_reports()]
+    new_cases = [case for case in reported_cases if case.id not in known_ids]
+    if not new_cases:
+        print("No new confirmed reports.")
+        return
+
+    write_cases([*cases, *new_cases])
+    for case in new_cases:
+        print(f"Added {case.id}: {case.test.question}")
+    print("Check the new cases in regressions/cases.json, then commit them.")
+
+
+def create_reported_case(report: WrongAnswerReport) -> RegressionCase:
+    """Leaves out who reported it and why, because the file is part of the repository."""
+    return RegressionCase(
+        # Lets HR and IT find the report again, without telling anyone else about it.
+        id=f"report-{str(report.trail.trail_id)[:8]}",
+        what_went_wrong="An employee reported the answer, and the team in charge confirmed it.",
+        found_by="employee report",
+        found_on=report.reported_at.date(),
+        test=report.saved_test,
+    )
 
 
 def ask_and_check(cases: list[RegressionCase]) -> list[ReplayedCase]:
@@ -158,6 +191,8 @@ def read_options() -> argparse.Namespace:
         type=read_citation,
         metavar='"DOCUMENT, CLAUSE"',
     )
+
+    commands.add_parser("import", help="add the tests saved for answers that employees reported")
 
     fixed = commands.add_parser("fixed", help="mark a recorded wrong answer as fixed")
     fixed.add_argument("id")
