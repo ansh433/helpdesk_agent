@@ -43,6 +43,44 @@ export async function fetchAnswerTrail(answerId, accessToken) {
   return readReply(response);
 }
 
+export async function fetchReviewer(answerId, accessToken) {
+  const response = await send(`/answer-trails/${answerId}/reviewer`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return readReply(response);
+}
+
+export async function sendWrongAnswerReport(answerId, reason, accessToken) {
+  return readReply(
+    await post("/wrong-answer-reports", { trail_id: answerId, reason }, accessToken),
+  );
+}
+
+export async function fetchWrongAnswerReports(accessToken) {
+  const response = await send("/wrong-answer-reports", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return readReply(response);
+}
+
+export async function confirmWrongAnswerReport(answerId, savedTest, accessToken) {
+  return readReply(
+    await post(`/wrong-answer-reports/${answerId}/confirm`, savedTest, accessToken),
+  );
+}
+
+export async function dismissWrongAnswerReport(answerId, accessToken) {
+  return readReply(await post(`/wrong-answer-reports/${answerId}/dismiss`, {}, accessToken));
+}
+
+function post(path, body, accessToken) {
+  return send(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(body),
+  });
+}
+
 async function send(path, options) {
   try {
     return await fetch(path, options);
