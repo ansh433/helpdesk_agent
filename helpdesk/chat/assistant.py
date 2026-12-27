@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, assert_never
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -14,8 +14,9 @@ from helpdesk.access_tokens import Identity
 from helpdesk.answer_trails.store import save_trail
 from helpdesk.answer_trails.trail import AnswerNotes, AnswerTrail, describe_tool_call
 from helpdesk.chat.agent import Agent, AgentAnswer, TurnCapReached
-from helpdesk.chat.citations import Source, remove_unsupported_citations
-from helpdesk.chat.fixed_replies import fixed_reply, unfinished_reply
+from helpdesk.chat.answer_check import AnswerChecker
+from helpdesk.chat.citations import CheckedAnswer, Source, remove_unsupported_citations
+from helpdesk.chat.fixed_replies import fixed_reply, unconfirmed_reply, unfinished_reply
 from helpdesk.chat.message_check import DepartmentInCharge, Label, MessageChecker
 from helpdesk.chat.message_cleanup import CleanedMessage
 from helpdesk.chat.records_tools import connect_records_tools
@@ -68,9 +69,17 @@ def add_if_new[Record](records: list[Record], record: Record) -> None:
 
 
 @dataclass(frozen=True)
+class UnconfirmedAnswer:
+    """Still said something that the tool results don't support, after one correction."""
+
+    cited_sources: list[Source]
+
+
+@dataclass(frozen=True)
 class HelpdeskAssistant:
     message_checker: MessageChecker
     agent: Agent
+    answer_checker: AnswerChecker | None  # None when the check is switched off
     redactor: Redactor
     policies_search: PoliciesSearch
     mcp_server_url: str
@@ -113,6 +122,7 @@ class HelpdeskAssistant:
                 had_invisible_chars=message.had_invisible_chars,
                 steps=[describe_tool_call(call, result) for call, result in notes.tool_calls],
                 is_finished=notes.is_finished,
+                answer_check=notes.answer_check,
                 cited_clauses=reply.sources,
                 removed_citation_count=len(notes.removed_citations),
                 hid_private_details=hid_private_details,
@@ -156,6 +166,7 @@ class HelpdeskAssistant:
         notes: AnswerNotes,
     ) -> ChatReply:
         tool_record = ToolRecord()
+        today = datetime.now(self.company_timezone).date()
         try:
             async with connect_records_tools(
                 self.mcp_server_url,
@@ -163,16 +174,23 @@ class HelpdeskAssistant:
                 self.agent.tool_timeout_seconds,
                 tool_record.remember_employee_record,
             ) as records_tools:
-                outcome = await self.agent.answer(
+                agent_outcome = await self.agent.answer(
                     question,
                     tools=[
                         *records_tools,
                         create_policies_search_tool(self.policies_search, tool_record),
                         create_ticket_tool(caller, tool_record),
                     ],
-                    today=datetime.now(self.company_timezone).date(),
+                    today=today,
                     remember_tool_call=notes.remember_tool_call,
                 )
+            outcome = (
+                await self._confirm_answer(
+                    question, agent_outcome, tool_record.passages, today, notes
+                )
+                if isinstance(agent_outcome, AgentAnswer)
+                else agent_outcome
+            )
         except Exception:
             # Without this, someone whose ticket was created would be told to try again.
             if not tool_record.created_tickets:
@@ -189,21 +207,76 @@ class HelpdeskAssistant:
                     label="allowed",
                     created_tickets=tool_record.created_tickets,
                 )
-            case AgentAnswer(text):
-                checked = remove_unsupported_citations(text, tool_record.passages)
-                notes.removed_citations.extend(checked.removed_citations)
-                if checked.removed_citations:
-                    logger.warning("Removed citations: %s", checked.removed_citations)
+            case UnconfirmedAnswer(cited_sources):
+                notes.is_finished = False
+                ticket_ids = [ticket.ticket_id for ticket in tool_record.created_tickets]
                 return ChatReply(
-                    answer=checked.answer,
+                    answer=unconfirmed_reply(department, bool(cited_sources), ticket_ids),
                     label="allowed",
-                    sources=checked.sources,
+                    sources=cited_sources,
+                    leave=tool_record.leave,
+                    equipment=tool_record.equipment,
+                    created_tickets=tool_record.created_tickets,
+                )
+            case CheckedAnswer(answer, sources):
+                return ChatReply(
+                    answer=answer,
+                    label="allowed",
+                    sources=sources,
                     leave=tool_record.leave,
                     equipment=tool_record.equipment,
                     created_tickets=tool_record.created_tickets,
                 )
             case _:
                 assert_never(outcome)
+
+    async def _confirm_answer(
+        self,
+        question: str,
+        agent_answer: AgentAnswer,
+        passages: list[PolicyPassage],
+        today: date,
+        notes: AnswerNotes,
+    ) -> CheckedAnswer | UnconfirmedAnswer:
+        """Send an answer about policies only if a second model call finds support for all of it."""
+        first = remove_and_record_unsupported_citations(agent_answer.text, passages, notes)
+        # Without a policy in it, the answer only repeats records or a refusal.
+        if self.answer_checker is None or not passages:
+            return first
+
+        unsupported = await self.answer_checker.find_unsupported_statements(
+            question, agent_answer.tool_results, first.answer, today
+        )
+        if not unsupported:
+            notes.answer_check = "passed"
+            return first
+
+        logger.warning("Correcting an answer with %d unsupported statements", len(unsupported))
+        corrected_answer = await self.agent.correct_answer(
+            agent_answer, [f"{check.statement} (found: {check.evidence})" for check in unsupported]
+        )
+        corrected = remove_and_record_unsupported_citations(corrected_answer.text, passages, notes)
+        if corrected.answer and not await self.answer_checker.find_unsupported_statements(
+            question, agent_answer.tool_results, corrected.answer, today
+        ):
+            notes.answer_check = "corrected"
+            return corrected
+
+        logger.warning("The corrected answer is still not supported")
+        notes.answer_check = "not_confirmed"
+        return UnconfirmedAnswer(
+            [*first.sources, *(source for source in corrected.sources if source not in first.sources)]
+        )
+
+
+def remove_and_record_unsupported_citations(
+    answer: str, passages: list[PolicyPassage], notes: AnswerNotes
+) -> CheckedAnswer:
+    checked = remove_unsupported_citations(answer, passages)
+    notes.removed_citations.extend(checked.removed_citations)
+    if checked.removed_citations:
+        logger.warning("Removed citations: %s", checked.removed_citations)
+    return checked
 
 
 def create_policies_search_tool(search: PoliciesSearch, tool_record: ToolRecord) -> BaseTool:

@@ -14,9 +14,11 @@ class ScriptedModel:
     def __init__(self, *replies):
         self.replies = list(replies)
         self.seen_messages = []
+        self.offered_tools = []
 
     async def reply_or_call_tools(self, messages, tools):
         self.seen_messages = messages
+        self.offered_tools = tools
         return self.replies.pop(0)
 
 
@@ -37,7 +39,10 @@ async def find_leave(topic: str) -> str:
 def test_the_model_sees_the_date_the_question_and_the_tool_result():
     model = ScriptedModel(call_look_up(), AIMessage("You get 18 days."))
 
-    assert run_agent(model, find_leave) == AgentAnswer("You get 18 days.")
+    answer = run_agent(model, find_leave)
+
+    assert answer.text == "You get 18 days."
+    assert answer.tool_results == ["18 days"]
     system_prompt, question, _, tool_result = model.seen_messages
     assert "Thursday, 24 December 2026" in system_prompt.content
     assert question.content == "How much leave?"
@@ -54,7 +59,7 @@ def test_the_loop_stops_at_the_turn_cap():
 def test_an_answer_on_the_last_turn_still_counts():
     model = ScriptedModel(call_look_up("1"), call_look_up("2"), AIMessage("18 days."))
 
-    assert run_agent(model, find_leave, max_turns=3) == AgentAnswer("18 days.")
+    assert run_agent(model, find_leave, max_turns=3).text == "18 days."
 
 
 async def refuse(topic: str) -> str:
@@ -76,7 +81,7 @@ async def hang(topic: str) -> str:
 def test_a_failed_tool_is_a_result_the_model_can_explain(look_up, told_to_the_model):
     model = ScriptedModel(call_look_up(), AIMessage("Sorry."))
 
-    assert run_agent(model, look_up, tool_timeout_seconds=0.05) == AgentAnswer("Sorry.")
+    assert run_agent(model, look_up, tool_timeout_seconds=0.05).text == "Sorry."
     tool_result = model.seen_messages[-1].content
     assert told_to_the_model in tool_result
     assert "password" not in tool_result
@@ -102,3 +107,23 @@ def test_a_broken_tool_tells_the_model_not_to_guess():
 
     assert "nothing was looked up or created" in model.seen_messages[-1].content
     assert "Do not guess" in model.seen_messages[-1].content
+
+
+def test_a_correction_sees_the_problem_but_gets_no_tools():
+    model = ScriptedModel(call_look_up(), AIMessage("You get 20 days."), AIMessage("18 days."))
+    tool = StructuredTool.from_function(coroutine=find_leave, name="look_up", description="Look up")
+    agent = Agent(model, max_turns=5, tool_timeout_seconds=1)
+
+    async def answer_and_correct():
+        answer = await agent.answer(
+            "How much leave?", [tool], date(2026, 12, 24), remember_tool_call=lambda *_: None
+        )
+        return await agent.correct_answer(answer, ["You get 20 days."])
+
+    corrected = asyncio.run(answer_and_correct())
+
+    assert corrected.text == "18 days."
+    assert corrected.tool_results == ["18 days"]
+    assert "- You get 20 days." in model.seen_messages[-1].content
+    # With tools, a correction could raise the user's ticket a second time.
+    assert model.offered_tools == []

@@ -93,7 +93,7 @@ def test_without_a_verdict_the_agent_does_not_run():
 
 def test_everything_in_the_reply_is_redacted():
     agent = StandInAgent(
-        AgentAnswer("Call +91 90000 00301."), ticket_title="Call me on 90000 00102"
+        AgentAnswer("Call +91 90000 00301.", ()), ticket_title="Call me on 90000 00102"
     )
     reply = send("Hi?", agent=agent).json()
 

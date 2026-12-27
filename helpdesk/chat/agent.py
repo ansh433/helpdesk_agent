@@ -2,12 +2,19 @@
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolCall, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolCall,
+    ToolMessage,
+)
 from langchain_core.tools import BaseTool, ToolException
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -38,10 +45,25 @@ TOOL_FAILED_MESSAGE = (
     "Tell the user this part didn't work and to try again later."
 )
 
+CORRECTION_REQUEST = """\
+This is an automatic check, not the user. The tool results above don't support these parts of your \
+answer:
+{problems}
+
+Write the whole answer again, using only what the tool results say. Correct or leave out these \
+parts, and cite the clause that really says it. If the tool results don't settle the question, say \
+that the policies don't cover it. Reply with the new answer only, and don't mention this check."""
+
 
 @dataclass(frozen=True)
 class AgentAnswer:
     text: str
+    # Everything the model saw before it wrote the text.
+    conversation: tuple[BaseMessage, ...]
+
+    @property
+    def tool_results(self) -> list[str]:
+        return [message.text for message in self.conversation if isinstance(message, ToolMessage)]
 
 
 @dataclass(frozen=True)
@@ -100,10 +122,22 @@ class Agent:
             # MAX_AGENT_TURNS is the only limit. LangGraph's own counts every step of the graph.
             {"recursion_limit": 2 * self.max_turns + 1},
         )
-        last_message: AIMessage = final_state["messages"][-1]
+        *conversation, last_message = final_state["messages"]
         if last_message.tool_calls:
             return TurnCapReached()
-        return AgentAnswer(last_message.text)
+        return AgentAnswer(last_message.text, tuple(conversation))
+
+    async def correct_answer(self, answer: AgentAnswer, problems: Sequence[str]) -> AgentAnswer:
+        """Ask once more, without tools, so a correction can't raise a second ticket."""
+        conversation = (
+            *answer.conversation,
+            AIMessage(answer.text),
+            HumanMessage(
+                CORRECTION_REQUEST.format(problems="\n".join(f"- {problem}" for problem in problems))
+            ),
+        )
+        corrected = await self.model.reply_or_call_tools(conversation, tools=[])
+        return AgentAnswer(corrected.text, conversation)
 
     def _is_turn_cap_reached(self, state: MessagesState) -> bool:
         turns = sum(isinstance(message, AIMessage) for message in state["messages"])

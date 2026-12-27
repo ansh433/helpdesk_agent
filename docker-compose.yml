@@ -95,6 +95,8 @@ services:
       MCP_SERVER_URL: http://mcp-server:8001/mcp
       MESSAGE_CHECK_MODEL: ${MESSAGE_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      ANSWER_CHECK: ${ANSWER_CHECK:-on}
+      ANSWER_CHECK_MODEL: ${ANSWER_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       TRANSCRIPTION_MODEL: ${TRANSCRIPTION_MODEL:-google_genai:gemini-3.5-transcribe}
       SPEECH_MODEL: ${SPEECH_MODEL:-google_genai:gemini-3.8-flash-lite-tts}
       SPEECH_VOICE: ${SPEECH_VOICE:-Kore}
@@ -152,6 +154,20 @@ services:
     depends_on:
       policy_index:
         condition: service_completed_successfully
+
+  # Measure the check on answers: mistakes it finds, and right answers it rejects. Takes 3 minutes:
+  #   docker compose run --build --rm answer_check_test
+  answer_check_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.answer_check_test
+    environment:
+      <<: *provider-keys
+      ANSWER_CHECK_MODEL: ${ANSWER_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
 
   # Ask the running helpdesk every test question with the real model. Raises one real ticket.
   # The free tier makes this take several minutes; add "--group ten" for only the 10 questions:

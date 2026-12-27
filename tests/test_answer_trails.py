@@ -94,7 +94,7 @@ def test_an_answer_is_sent_even_if_its_trail_cannot_be_saved(outside_services, m
         raise psycopg.OperationalError
 
     monkeypatch.setattr(assistant_module, "save_trail", fail)
-    reply = ask("Hi?", agent=StandInAgent(AgentAnswer("Yes.")))
+    reply = ask("Hi?", agent=StandInAgent(AgentAnswer("Yes.", ())))
 
     assert reply.status_code == 200
     assert (reply.json()["answer"], reply.json()["trail_id"]) == ("Yes.", None)

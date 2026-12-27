@@ -9,6 +9,11 @@ const CHECK_RESULTS = {
   off_topic: "Not about HR or IT",
   greeting: "Greeting",
 };
+const ANSWER_CHECK_RESULTS = {
+  passed: "Matches the policies",
+  corrected: "Corrected once, then matched the policies",
+  not_confirmed: "Didn't match the policies, so the rules were quoted instead",
+};
 const TOOL_NAMES = {
   policies_search: "Policy search",
   leave_get_balance: "Leave record",
@@ -45,10 +50,13 @@ export function createTrailSummary(trail) {
     ["Message check", CHECK_RESULTS[trail.label]],
     ...trail.steps.map((step) => [TOOL_NAMES[step.tool] ?? step.tool, describeStep(step)]),
     ...(isTextWithheld ? [] : [["Answer", trail.answer]]),
+    ["Answer check", ANSWER_CHECK_RESULTS[trail.answer_check] ?? "Not needed"],
     ["Citations removed", describeRemovedCitations(trail)],
     ["Private details", trail.hid_private_details ? "Hidden" : "None to hide"],
   ];
-  if (!trail.is_finished) rows.push(["Finished", "No, the helpdesk gave up on this one"]);
+  if (!trail.is_finished && trail.answer_check !== "not_confirmed") {
+    rows.push(["Finished", "No, the helpdesk gave up on this one"]);
+  }
 
   const summary = createElement("dl", "trail");
   for (const [name, value] of rows) {

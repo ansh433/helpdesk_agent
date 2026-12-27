@@ -95,7 +95,7 @@ def test_a_spoken_injection_never_reaches_the_agent():
 
 def test_private_details_are_neither_spoken_nor_shown():
     speech_models = StandInSpeechModels("My PAN is ABCDE1234F")
-    reply = send_recording(speech_models, agent=StandInAgent(AgentAnswer("Call +91 90000 00301.")))
+    reply = send_recording(speech_models, agent=StandInAgent(AgentAnswer("Call +91 90000 00301.", ())))
 
     assert reply.json()["heard_message"] == "My PAN is [GOVERNMENT ID]"
     assert reply.json()["answer"] == "Call [PHONE]."

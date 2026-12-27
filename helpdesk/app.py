@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from helpdesk.answer_trails.routes import create_answer_trails_router
 from helpdesk.chat.agent import Agent
+from helpdesk.chat.answer_check import AnswerChecker
 from helpdesk.chat.assistant import HelpdeskAssistant
 from helpdesk.chat.message_check import MessageChecker
 from helpdesk.chat.models import create_chat_model
@@ -36,6 +37,11 @@ def create_assistant() -> HelpdeskAssistant:
             max_turns=int(os.environ["MAX_AGENT_TURNS"]),
             tool_timeout_seconds=float(os.environ["TOOL_TIMEOUT_SECONDS"]),
         ),
+        answer_checker=(
+            AnswerChecker(create_chat_model(os.environ["ANSWER_CHECK_MODEL"], model_timeout_seconds))
+            if is_answer_check_on()
+            else None
+        ),
         redactor=create_redactor(os.environ["OFFICIAL_EMAILS"]),
         policies_search=create_policies_search(
             create_policy_embedder(os.environ["EMBEDDING_MODEL"]),
@@ -46,6 +52,17 @@ def create_assistant() -> HelpdeskAssistant:
         company_timezone=ZoneInfo(os.environ["COMPANY_TIMEZONE"]),
         hr_email=os.environ["HR_EMAIL"],
     )
+
+
+def is_answer_check_on() -> bool:
+    """Any other spelling is a mistake, which must not switch a safety check off unnoticed."""
+    match os.environ["ANSWER_CHECK"].lower():
+        case "on":
+            return True
+        case "off":
+            return False
+        case other:
+            raise ValueError(f'ANSWER_CHECK must be "on" or "off", not "{other}"')
 
 
 def create_speech_models_if_possible() -> SpeechModels | None:

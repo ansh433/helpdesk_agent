@@ -18,6 +18,9 @@ from helpdesk.mcp_server.equipment import assets_get_assigned
 from helpdesk.mcp_server.leave import leave_get_balance
 from helpdesk.policy_search.tool import PolicySearchResults
 
+# What the second model call said about the agent's answer, and what was sent because of it.
+AnswerCheckResult = Literal["passed", "corrected", "not_confirmed"]
+
 NOT_ALLOWED_MESSAGES = [
     explain_failed_lookup(NotAllowed(record_type)) for record_type in get_args(RecordType)
 ]
@@ -31,6 +34,7 @@ class AnswerNotes:
     tool_calls: list[tuple[ToolCall, ToolMessage]] = field(default_factory=list)
     removed_citations: list[str] = field(default_factory=list)
     is_finished: bool = True
+    answer_check: AnswerCheckResult | None = None
 
     def remember_tool_call(self, call: ToolCall, result: ToolMessage) -> None:
         self.tool_calls.append((call, result))
@@ -63,8 +67,10 @@ class AnswerTrail(BaseModel):
     department: DepartmentInCharge
     had_invisible_chars: bool
     steps: list[ToolStep]
-    # False when the agent gave up, so the reply was a fixed one.
+    # False when the agent gave up or its answer wasn't confirmed, so the reply was a fixed one.
     is_finished: bool
+    # None when there was nothing to check, or the check is switched off.
+    answer_check: AnswerCheckResult | None = None
     cited_clauses: list[Source]
     removed_citation_count: int
     hid_private_details: bool
