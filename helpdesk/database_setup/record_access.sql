@@ -26,3 +26,6 @@ CREATE POLICY own_or_it_reads ON assets FOR SELECT USING (
     assigned_to = current_setting('helpdesk.caller_id', true)
     OR (current_setting('helpdesk.caller_role', true) = 'it' AND assigned_to IS NOT NULL)
 );
+
+-- Only the app reads reported answers, as the tables' owner. No rule lets any other user see a row.
+ALTER TABLE wrong_answer_reports ENABLE ROW LEVEL SECURITY;

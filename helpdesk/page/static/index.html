@@ -74,11 +74,23 @@
             </svg>
             Tickets <span class="count"></span>
           </button>
+          <button id="open-reviews" type="button" class="topic" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 21V4M5.5 4.5h13l-3 4.5 3 4.5h-13" /></svg>
+            Reported answers <span class="count"></span>
+          </button>
         </nav>
         <button id="log-out" type="button">Log out</button>
       </aside>
 
-      <main class="conversation">
+      <main id="reviews" class="reviews" hidden>
+        <header>
+          <h2>Reported answers</h2>
+          <p class="quiet">Answers that employees say are wrong. A confirmed one becomes a saved test.</p>
+        </header>
+        <div id="review-list" class="review-list" tabindex="0" aria-label="Reported answers"></div>
+      </main>
+
+      <main id="conversation" class="conversation">
         <header>
           <h2 id="topic-title">All questions</h2>
           <p class="quiet">Each question is answered on its own. Logging out clears this page.</p>

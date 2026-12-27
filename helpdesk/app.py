@@ -22,6 +22,7 @@ from helpdesk.policy_search.embeddings import create_policy_embedder
 from helpdesk.policy_search.tool import create_policies_search
 from helpdesk.voice.routes import create_voice_router
 from helpdesk.voice.speech_models import SpeechModels, create_speech_models
+from helpdesk.wrong_answer_reports.routes import create_wrong_answer_reports_router
 
 logger = logging.getLogger("helpdesk")
 
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
         )
     )
     app.include_router(create_answer_trails_router(token_signing_key))
+    app.include_router(create_wrong_answer_reports_router(token_signing_key, assistant.redactor))
     if speech_models is not None:
         app.include_router(
             create_voice_router(

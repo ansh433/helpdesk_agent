@@ -38,7 +38,8 @@ export function createAnswerIdLine(answerId) {
   return createElement("p", "answer-id quiet", `Answer ID ${answerId} `, copyButton);
 }
 
-export function createTrailSummary(trail) {
+/** `isTextShown` is false where the question and answer are already on the page. */
+export function createTrailSummary(trail, { isTextShown = true } = {}) {
   const isTextWithheld = trail.answer === null;
   const askedAt = new Date(trail.answered_at).toLocaleString([], {
     dateStyle: "medium",
@@ -46,10 +47,10 @@ export function createTrailSummary(trail) {
   });
   const rows = [
     ["Asked", `${askedAt}, by ${trail.asked_by}`],
-    ...(isTextWithheld ? [] : [["Question", trail.question]]),
+    ...(isTextShown && !isTextWithheld ? [["Question", trail.question]] : []),
     ["Message check", CHECK_RESULTS[trail.label]],
     ...trail.steps.map((step) => [TOOL_NAMES[step.tool] ?? step.tool, describeStep(step)]),
-    ...(isTextWithheld ? [] : [["Answer", trail.answer]]),
+    ...(isTextShown && !isTextWithheld ? [["Answer", trail.answer]] : []),
     ["Answer check", ANSWER_CHECK_RESULTS[trail.answer_check] ?? "Not needed"],
     ["Citations removed", describeRemovedCitations(trail)],
     ["Private details", trail.hid_private_details ? "Hidden" : "None to hide"],
