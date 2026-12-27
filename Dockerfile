@@ -10,6 +10,7 @@ RUN uv sync --locked --no-dev
 
 COPY helpdesk ./helpdesk
 COPY policies ./policies
+COPY regressions ./regressions
 
 FROM app AS tests
 

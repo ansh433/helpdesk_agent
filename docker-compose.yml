@@ -170,6 +170,26 @@ services:
       app:
         condition: service_healthy
 
+  # Ask again every question that was once answered wrongly. Fails if a fixed one is wrong again:
+  #   docker compose run --build --rm regression_test
+  # Record a wrong answer with "add", and mark it as fixed with "fixed" (--help explains both).
+  regression_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.regression_test
+    environment:
+      APP_URL: http://app:8000
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
+    volumes:
+      # So that new cases end up in the repository.
+      - ./regressions:/app/regressions
+    depends_on:
+      app:
+        condition: service_healthy
+
   # Run all tests, including the ones that need the running services, with:
   #   docker compose run --build --rm tests
   tests:
