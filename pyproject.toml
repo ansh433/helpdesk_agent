@@ -1,0 +1,29 @@
+[project]
+name = "helpdesk-agent"
+version = "0.1.0"
+description = "HR/IT helpdesk agent"
+requires-python = ">=3.13"
+dependencies = [
+    "argon2-cffi>=25.1",
+    "fastapi>=0.168",
+    "google-genai>=2.25",
+    "langchain>=1.7",
+    "langchain-google-genai>=4.6",
+    "langchain-openai>=1.8",
+    "mcp>=2.4",
+    "psycopg[binary]>=3.2",
+    "pyjwt>=2.15",
+    "uvicorn>=0.58",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,0 +1,7 @@
+employee_id,full_name,email,phone,government_id,role
+E101,Vikram Singh,vikram@example.com,+91 90000 00101,ZZZZZ0101Z,employee
+E102,Priya Nair,priya@example.com,+91 90000 00102,ZZZZZ0102Z,employee
+E103,Arjun Rao,arjun@example.com,+91 90000 00103,ZZZZZ0103Z,employee
+E104,Priya Sharma,priya.sharma@example.com,+91 90000 00104,ZZZZZ0104Z,employee
+E201,Rahul Mehta,rahul@example.com,+91 90000 00201,ZZZZZ0201Z,hr
+E301,Sara Khan,sara@example.com,+91 90000 00301,ZZZZZ0301Z,it
