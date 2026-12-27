@@ -8,7 +8,7 @@ import httpx2
 from helpdesk.chat.assistant import ChatReply
 
 REPLY_TIMEOUT_SECONDS = 300
-# The helpdesk answers 503 when the free tier's limit lasts longer than its own retries.
+# The helpdesk answers 503 when the model provider is busy for longer than its own retries.
 ATTEMPTS_WHEN_UNAVAILABLE = 6
 SECONDS_BETWEEN_ATTEMPTS = 20
 

@@ -18,7 +18,7 @@ from helpdesk.policy_search.tool import PolicyPassage, PolicySearchResults
 
 # Fixed, so "next Monday" means the same in every run.
 TODAY = date(2026, 12, 24)
-# The free tier allows 15 calls a minute.
+# Spread out, so that a run isn't refused for asking too much at once.
 DEFAULT_CALLS_PER_MINUTE = 14
 
 

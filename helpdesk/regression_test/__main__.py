@@ -25,7 +25,7 @@ from helpdesk.regression_test.cases import RegressionCase, read_cases, write_cas
 from helpdesk.wrong_answer_reports.report import WrongAnswerReport
 from helpdesk.wrong_answer_reports.store import read_confirmed_reports
 
-# Low, because the free tier allows only a few model calls per minute.
+# Low, so that a run stays within the model provider's calls per minute.
 QUESTIONS_AT_ONCE = 2
 # Wording varies between runs, so one answer proves neither a bug nor its fix.
 ANSWERS_TO_BE_SURE = 3

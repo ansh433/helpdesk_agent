@@ -20,11 +20,11 @@ def replace_index_if_changed(
 ) -> bool:
     """Return whether the index had to be replaced."""
     formatted_sections = [embedder.format_section(section) for section in sections]
-    # Skipping an unchanged index means a restart doesn't use up the provider's free quota.
+    # Skipping an unchanged index means a restart doesn't embed everything again.
     if is_index_up_to_date(connection, embedder.model, sections, formatted_sections):
         return False
 
-    # Embedding only what changed keeps a small edit within the provider's free quota.
+    # Embedding only what changed keeps a small edit fast.
     embeddings = read_embeddings(connection, embedder.model)
     if new_sections := [text for text in formatted_sections if text not in embeddings]:
         new_embeddings = embedder.embed_formatted_sections(new_sections)

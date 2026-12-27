@@ -21,7 +21,7 @@ from helpdesk.answer_test.questions import (
 from helpdesk.answer_test.running_helpdesk import ask, log_in
 from helpdesk.chat.assistant import ChatReply
 
-# Low, because the free tier allows only a few model calls per minute.
+# Low, so that a run stays within the model provider's calls per minute.
 QUESTIONS_AT_ONCE = 2
 
 GROUPS = {

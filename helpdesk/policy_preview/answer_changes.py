@@ -17,9 +17,9 @@ from helpdesk.policy_search.tool import PoliciesSearch
 
 logger = logging.getLogger(__name__)
 
-# Low, because the free tier allows only a few model calls per minute.
+# Low, so that a run stays within the model provider's calls per minute.
 QUESTIONS_AT_ONCE = 2
-# That limit lasts a minute, which is longer than the provider's own retries.
+# Being over that lasts up to a minute, which is longer than the provider's own retries.
 ATTEMPTS = 4
 SECONDS_BETWEEN_ATTEMPTS = 60
 

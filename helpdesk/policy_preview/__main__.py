@@ -129,7 +129,7 @@ def remember_questions(embedder: PolicyEmbedder, saved_questions: list[str]) -> 
 
 
 def embed_within_limit(provider_client: Embeddings, texts: list[str]) -> list[list[float]]:
-    """The free tier embeds about two previews' worth of questions a minute."""
+    """The provider may refuse many questions at once, but accepts them a minute later."""
     try:
         return provider_client.embed_documents(texts)
     except Exception as error:
@@ -152,7 +152,7 @@ def create_search(connection: psycopg.Connection, embedder: PolicyEmbedder) -> P
 def is_about_an_edited_section(
     question: str, clause_changes: list[ClauseChange], searches: list[PoliciesSearch]
 ) -> bool:
-    """Asking everything would use up the free tier, and other answers can hardly change."""
+    """Asking everything would take long, and other answers can hardly change."""
     edited_sections = {(change.document, change.section) for change in clause_changes}
     return any(
         not edited_sections.isdisjoint(

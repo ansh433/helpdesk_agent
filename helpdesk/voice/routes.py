@@ -76,7 +76,7 @@ async def transcribe_recording(
         logger.exception("Recording not transcribed")
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            # The free tier allows only a few recordings a minute.
+            # Most failures here are the provider being busy, which passes quickly.
             detail="Voice is unavailable right now. Try again in a minute, or type your message.",
         ) from error
 
