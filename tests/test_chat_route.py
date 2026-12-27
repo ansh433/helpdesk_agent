@@ -30,7 +30,7 @@ def send(message, checker=None, agent=None, token=VALID_TOKEN):
     )
 
 
-def test_an_allowed_message_gets_the_agents_answer():
+def test_an_allowed_message_gets_the_agents_answer(saved_trails):
     assert send("Hi?").json() == {
         "answer": "Yes.",
         "label": "allowed",
@@ -38,6 +38,7 @@ def test_an_allowed_message_gets_the_agents_answer():
         "leave": [],
         "equipment": [],
         "created_tickets": [],
+        "trail_id": str(saved_trails[0].trail_id),
     }
 
 

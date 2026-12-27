@@ -151,6 +151,7 @@ def bearer(token: str) -> dict[str, str]:
         "SELECT government_id FROM employees",
         "SELECT phone FROM employees",
         "SELECT title FROM tickets",
+        "SELECT trail FROM answer_trails",
         "UPDATE leave_balances SET used_days = 0",
     ],
 )

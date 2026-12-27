@@ -62,7 +62,7 @@ def send_recording(
     )
 
 
-def test_a_spoken_question_gets_a_written_and_a_spoken_answer():
+def test_a_spoken_question_gets_a_written_and_a_spoken_answer(saved_trails):
     assert send_recording(StandInSpeechModels("Hi?")).json() == {
         "heard_message": "Hi?",
         "answer": "Yes.",
@@ -71,6 +71,7 @@ def test_a_spoken_question_gets_a_written_and_a_spoken_answer():
         "leave": [],
         "equipment": [],
         "created_tickets": [],
+        "trail_id": str(saved_trails[0].trail_id),
         "spoken_answer_wav_base64": base64.b64encode(b"a wav file").decode(),
     }
 

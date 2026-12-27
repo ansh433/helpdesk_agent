@@ -37,7 +37,7 @@ class StandInAgent:
         self.ticket_title = ticket_title
         self.was_asked = False
 
-    async def answer(self, question, tools, today):
+    async def answer(self, question, tools, today, remember_tool_call):
         self.was_asked = True
         if self.ticket_title:
             [tickets_create] = [tool for tool in tools if tool.name == "tickets_create"]

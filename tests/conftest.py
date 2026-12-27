@@ -7,8 +7,20 @@ from helpdesk.tickets.tool import CreatedTicket
 
 
 @pytest.fixture
-def outside_services(monkeypatch):
-    """Replace the MCP server and the ticket table, for tests with a stand-in assistant."""
+def saved_trails(monkeypatch):
+    """The answer trails that would have gone to the database."""
+    trails = []
+
+    async def save_trail(trail):
+        trails.append(trail)
+
+    monkeypatch.setattr(assistant_module, "save_trail", save_trail)
+    return trails
+
+
+@pytest.fixture
+def outside_services(monkeypatch, saved_trails):
+    """Replace the MCP server and the database, for tests with a stand-in assistant."""
 
     @asynccontextmanager
     async def no_records_tools(*_):

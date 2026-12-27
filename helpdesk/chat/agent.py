@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolCall, ToolMessage
 from langchain_core.tools import BaseTool, ToolException
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -17,6 +17,10 @@ from langgraph.types import Command
 from helpdesk.chat.models import ChatModel
 
 logger = logging.getLogger(__name__)
+
+# Called with what the model asked for and what it was told.
+RememberToolCall = Callable[[ToolCall, ToolMessage], None]
+RunTool = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 
 SYSTEM_PROMPT = """\
 You are the HR/IT helpdesk assistant for the company's employees. Today is {date}. Answer only \
@@ -52,10 +56,22 @@ class Agent:
     tool_timeout_seconds: float
 
     async def answer(
-        self, question: str, tools: list[BaseTool], today: date
+        self,
+        question: str,
+        tools: list[BaseTool],
+        today: date,
+        remember_tool_call: RememberToolCall,
     ) -> AgentAnswer | TurnCapReached:
         async def ask_model(state: MessagesState) -> dict[str, list[AIMessage]]:
             return {"messages": [await self.model.reply_or_call_tools(state["messages"], tools)]}
+
+        async def run_tool_and_remember(
+            request: ToolCallRequest, run_tool: RunTool
+        ) -> ToolMessage | Command:
+            result = await self._limit_time(request, run_tool)
+            if isinstance(result, ToolMessage):
+                remember_tool_call(request.tool_call, result)
+            return result
 
         def choose_next_step(state: MessagesState) -> Literal["run_tools", "__end__"]:
             if not state["messages"][-1].tool_calls or self._is_turn_cap_reached(state):
@@ -66,7 +82,9 @@ class Agent:
         graph.add_node("ask_model", ask_model)
         graph.add_node(
             "run_tools",
-            ToolNode(tools, handle_tool_errors=explain_tool_error, awrap_tool_call=self._limit_time),
+            ToolNode(
+                tools, handle_tool_errors=explain_tool_error, awrap_tool_call=run_tool_and_remember
+            ),
         )
         graph.add_edge(START, "ask_model")
         graph.add_conditional_edges("ask_model", choose_next_step)
@@ -92,9 +110,7 @@ class Agent:
         return turns >= self.max_turns
 
     async def _limit_time(
-        self,
-        request: ToolCallRequest,
-        run_tool: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
+        self, request: ToolCallRequest, run_tool: RunTool
     ) -> ToolMessage | Command:
         try:
             async with asyncio.timeout(self.tool_timeout_seconds):

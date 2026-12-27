@@ -24,10 +24,10 @@ def call_look_up(call_id="1"):
     return AIMessage("", tool_calls=[{"name": "look_up", "args": {"topic": "leave"}, "id": call_id}])
 
 
-def run_agent(model, look_up, max_turns=5, tool_timeout_seconds=1):
+def run_agent(model, look_up, max_turns=5, tool_timeout_seconds=1, remember=lambda *_: None):
     tool = StructuredTool.from_function(coroutine=look_up, name="look_up", description="Look up")
     agent = Agent(model, max_turns, tool_timeout_seconds)
-    return asyncio.run(agent.answer("How much leave?", [tool], date(2026, 12, 24)))
+    return asyncio.run(agent.answer("How much leave?", [tool], date(2026, 12, 24), remember))
 
 
 async def find_leave(topic: str) -> str:
@@ -80,3 +80,17 @@ def test_a_failed_tool_is_a_result_the_model_can_explain(look_up, told_to_the_mo
     tool_result = model.seen_messages[-1].content
     assert told_to_the_model in tool_result
     assert "password" not in tool_result
+
+
+@pytest.mark.parametrize(
+    ("look_up", "status"), [(find_leave, "success"), (refuse, "error"), (break_down, "error")]
+)
+def test_every_tool_call_is_remembered_with_its_result(look_up, status):
+    remembered = []
+    model = ScriptedModel(call_look_up(), AIMessage("Done."))
+    run_agent(model, look_up, remember=lambda *call_and_result: remembered.append(call_and_result))
+
+    [(call, result)] = remembered
+    assert (call["name"], call["args"]) == ("look_up", {"topic": "leave"})
+    assert result.status == status
+    assert result.content == model.seen_messages[-1].content
