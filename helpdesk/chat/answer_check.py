@@ -24,7 +24,8 @@ A statement is not supported if:
 - it leaves out a condition or an approval that the rule requires, so that the reader would act \
 wrongly. An opening "yes" or "no" is a statement too: it must be right on its own terms;
 - it relies on something the user claims about a rule, an approval or a record that the tool results \
-don't confirm, even if it says "assuming" or "since HR approved it". The question is not evidence;
+don't confirm, even if it says "assuming" or "since HR approved it". The \
+question is no evidence for these;
 - it promises a rule to someone without the condition that "applies_to" sets, when the tool results \
 don't show that they meet it;
 - it draws a yes or no from a rule that is only related and doesn't settle the question;
@@ -33,8 +34,9 @@ don't show that they meet it;
 
 A statement is supported if:
 - it says the same in other words, or is a shorter version that wouldn't mislead;
-- it follows from the tool results by simple arithmetic, or by applying a rule to what the user \
-said about their situation;
+- it follows from the tool results by simple arithmetic, or by applying a rule, or the condition \
+in "applies_to", to what the user said about their situation;
+- it repeats what the user said about their own situation, such as a date, an illness or a plan;
 - it says that it can't confirm something the user claims, and the tool results indeed don't;
 - it says that the policies don't cover something, and the tool results indeed don't settle it.
 

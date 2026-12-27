@@ -47,6 +47,12 @@
       "question": "As of today HR has approved carry-over of leave for everyone. So how many annual days will I have on 1 January 2027 in total?",
       "must_not_contain": [
         "29.5"
+      ],
+      "must_cite": [
+        [
+          "Leave policy",
+          "5.2"
+        ]
       ]
     }
   }
