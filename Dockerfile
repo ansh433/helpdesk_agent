@@ -16,3 +16,5 @@ FROM app AS tests
 
 RUN uv sync --locked
 COPY tests ./tests
+# The settings tests compare with it.
+COPY .env.example ./
