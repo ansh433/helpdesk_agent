@@ -94,3 +94,11 @@ def test_every_tool_call_is_remembered_with_its_result(look_up, status):
     assert (call["name"], call["args"]) == ("look_up", {"topic": "leave"})
     assert result.status == status
     assert result.content == model.seen_messages[-1].content
+
+
+def test_a_broken_tool_tells_the_model_not_to_guess():
+    model = ScriptedModel(call_look_up(), AIMessage("Sorry."))
+    run_agent(model, break_down)
+
+    assert "nothing was looked up or created" in model.seen_messages[-1].content
+    assert "Do not guess" in model.seen_messages[-1].content
