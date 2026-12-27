@@ -3,12 +3,13 @@
 import { createButton, createElement, initialsOf } from "./elements.js";
 import { createQuotes, createRecordTables, nameOf } from "./evidence.js";
 import { createReadAloudButton } from "./reading-aloud.js";
+import { createReportPart } from "./report-form.js";
 import { createAnswerIdLine, createTrailSummary } from "./trail.js";
 
 const LOUDNESS_BARS = 7;
 
-/** `person` is who is logged in: `name` and `employeeId`. */
-export function createExchange(person, { isSpoken }) {
+/** `person` is who is logged in: `name` and `employeeId`. `reports` sends "This is wrong". */
+export function createExchange(person, reports, { isSpoken }) {
   const question = createMessage(initialsOf(person.name), person.name, isSpoken ? "Spoken" : "");
   const answer = createMessage("HD", "Helpdesk");
   const element = createElement("article", "exchange", question.element);
@@ -49,7 +50,9 @@ export function createExchange(person, { isSpoken }) {
       ];
       if (quotes) content.push(quotes);
       if ("spoken_answer_wav_base64" in reply) content.push(createSpokenPart(reply));
-      if (reply.trail_id) content.push(createAnswerIdLine(reply.trail_id));
+      if (reply.trail_id) {
+        content.push(createAnswerIdLine(reply.trail_id), createReportPart(reply.trail_id, reports));
+      }
       showAnswer(reply.label === "injection" ? "refused" : "", ...content);
     },
 

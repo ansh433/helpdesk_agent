@@ -1,18 +1,24 @@
 import {
   HelpdeskUnavailable,
   LoginExpired,
+  confirmWrongAnswerReport,
+  dismissWrongAnswerReport,
   fetchAnswerTrail,
   fetchPageSettings,
+  fetchReviewer,
+  fetchWrongAnswerReports,
   logIn,
   sendMessage,
   sendRecording,
+  sendWrongAnswerReport,
 } from "./api.js";
 import { createButton, createElement, initialsOf } from "./elements.js";
 import { createExchange } from "./exchange.js";
 import { stopReadingAloud } from "./reading-aloud.js";
 import { canRecord, startRecording } from "./recorder.js";
+import { createReviewList } from "./review-list.js";
 import { closeShortcutMenu, connectShortcutMenu } from "./shortcut-menu.js";
-import { fileExchange, forgetExchanges, showAllTopics } from "./topics.js";
+import { deselectTopics, fileExchange, forgetExchanges, showAllTopics } from "./topics.js";
 import { readAnswerId } from "./trail.js";
 
 const ROLE_NAMES = { employee: "Employee", hr: "HR", it: "IT" };
@@ -28,6 +34,10 @@ const sendButton = document.getElementById("send");
 const microphoneButton = document.getElementById("microphone");
 const microphoneLabel = document.getElementById("microphone-label");
 const composerProblem = document.getElementById("composer-problem");
+const conversation = document.getElementById("conversation");
+const reviews = document.getElementById("reviews");
+const reviewList = document.getElementById("review-list");
+const openReviewsButton = document.getElementById("open-reviews");
 
 // Kept only in memory, so reloading or closing the page logs out.
 let accessToken = null;
@@ -82,7 +92,7 @@ async function openWorkspace(email, password) {
   try {
     const login = await logIn(email, password);
     accessToken = login.access_token;
-    person = { name: login.full_name, employeeId: login.employee_id };
+    person = { name: login.full_name, employeeId: login.employee_id, canReview: login.role !== "employee" };
     document.getElementById("logged-in-as").textContent =
       `${login.full_name}, ${ROLE_NAMES[login.role]}`;
     document.getElementById("greeting").textContent =
@@ -94,6 +104,8 @@ async function openWorkspace(email, password) {
   loginForm.reset();
   loginView.hidden = true;
   workspace.hidden = false;
+  openReviewsButton.hidden = !person.canReview;
+  if (person.canReview) loadReviews();
   focusMessageInput();
 }
 
@@ -106,6 +118,8 @@ function logOut(reason = "") {
   // The next person to log in must not see, or hear, this person's answers.
   stopReadingAloud();
   for (const exchange of messages.querySelectorAll(".exchange")) exchange.remove();
+  reviewList.replaceChildren();
+  showConversation();
   forgetExchanges();
   closeShortcutMenu();
   messageInput.value = "";
@@ -236,11 +250,58 @@ function drawLoudnessWhileRecording(recording, drawLoudness) {
   requestAnimationFrame(() => drawLoudnessWhileRecording(recording, drawLoudness));
 }
 
+// Reported answers
+
+const reports = {
+  findReviewer: (answerId) => fetchReviewer(answerId, accessToken),
+  send: async (answerId, reason) => {
+    const reviewer = await sendWrongAnswerReport(answerId, reason, accessToken);
+    // HR and IT may be reporting to their own team.
+    if (person.canReview) loadReviews();
+    return reviewer;
+  },
+  confirm: (answerId, savedTest) => confirmWrongAnswerReport(answerId, savedTest, accessToken),
+  dismiss: (answerId) => dismissWrongAnswerReport(answerId, accessToken),
+};
+
+openReviewsButton.addEventListener("click", () => {
+  conversation.hidden = true;
+  reviews.hidden = false;
+  deselectTopics();
+  openReviewsButton.setAttribute("aria-pressed", "true");
+  loadReviews();
+});
+
+for (const topicButton of document.querySelectorAll("#topics [data-topic]")) {
+  topicButton.addEventListener("click", showConversation);
+}
+
+function showConversation() {
+  reviews.hidden = true;
+  conversation.hidden = false;
+  openReviewsButton.setAttribute("aria-pressed", "false");
+}
+
+async function loadReviews() {
+  const tokenAtStart = accessToken;
+  try {
+    const reportsForTeam = await fetchWrongAnswerReports(tokenAtStart);
+    if (accessToken !== tokenAtStart) return;
+    const openCount = reportsForTeam.filter((report) => report.status === "open").length;
+    openReviewsButton.querySelector(".count").textContent = openCount || "";
+    reviewList.replaceChildren(...createReviewList(reports, reportsForTeam, loadReviews));
+  } catch (error) {
+    if (accessToken !== tokenAtStart) return;
+    if (error instanceof LoginExpired) logOut(error.message);
+    else reviewList.replaceChildren(createElement("p", "error", error.message));
+  }
+}
+
 // Conversation
 
 function addExchange({ isSpoken }) {
   showAllTopics();
-  const exchange = createExchange(person, { isSpoken });
+  const exchange = createExchange(person, reports, { isSpoken });
   messages.append(exchange.element);
   fileExchange(exchange);
   scrollToExchange(exchange);

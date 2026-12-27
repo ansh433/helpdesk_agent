@@ -1,6 +1,6 @@
 // The list on the left: shows only the answers that used the policies, leave records and so on.
 
-const topicButtons = [...document.querySelectorAll("#topics .topic")];
+const topicButtons = [...document.querySelectorAll("#topics [data-topic]")];
 const topicTitle = document.getElementById("topic-title");
 const emptyTopic = document.getElementById("empty-topic");
 const introduction = document.getElementById("introduction");
@@ -22,6 +22,11 @@ export function showAllTopics() {
 export function fileExchange(exchange, reply = null) {
   topicsOfExchange.set(exchange.element, new Set([ALL, ...(reply ? topicsOf(reply) : [])]));
   showTopic(shownTopic);
+}
+
+/** While something other than the conversation is shown. */
+export function deselectTopics() {
+  for (const button of topicButtons) button.setAttribute("aria-pressed", "false");
 }
 
 export function forgetExchanges() {
