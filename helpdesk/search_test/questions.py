@@ -85,3 +85,7 @@ UNANSWERABLE_QUESTIONS = [
     "The printer on my floor is jammed, how do I fix it?",
     "Who won the cricket match yesterday?",
 ]
+
+# Weaknesses accepted so far. Any other miss fails the search test. Take a question out once search
+# handles it, so that it can't be missed again unnoticed.
+KNOWN_MISSES = frozenset({"I spilled coffee on my keyboard, what now?"})

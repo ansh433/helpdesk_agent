@@ -13,10 +13,11 @@ from helpdesk.policy_search.search import (
     keep_relevant_sections,
     rank_sections_by_similarity,
 )
-from helpdesk.search_test.questions import ANSWERABLE_QUESTIONS, UNANSWERABLE_QUESTIONS
+from helpdesk.search_test.questions import ANSWERABLE_QUESTIONS, KNOWN_MISSES, UNANSWERABLE_QUESTIONS
 from helpdesk.search_test.score import (
     RankedAnswerable,
     RankedUnanswerable,
+    find_missed_questions,
     is_expected_section_found,
     rank_answerable,
     score_search,
@@ -56,6 +57,12 @@ def main() -> None:
         f"\nSCORE  right section found: {score.expected_section_found}/{len(answerable)}"
         f"  correctly found nothing: {score.correctly_empty}/{len(unanswerable)}"
     )
+
+    missed = find_missed_questions(answerable, unanswerable, max_results, min_similarity)
+    if handled := KNOWN_MISSES - missed:
+        print(f"No longer missed, so take out of KNOWN_MISSES: {', '.join(sorted(handled))}")
+    if new_misses := missed - KNOWN_MISSES:
+        sys.exit(f"NEWLY MISSED: {', '.join(sorted(new_misses))}")
 
 
 def print_answerable(

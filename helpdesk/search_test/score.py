@@ -52,6 +52,24 @@ def is_expected_section_found(
     )
 
 
+def find_missed_questions(
+    answerable: list[RankedAnswerable],
+    unanswerable: list[RankedUnanswerable],
+    max_results: int,
+    min_similarity: float,
+) -> set[str]:
+    """Questions whose section wasn't found, or that should have found nothing but did."""
+    return {
+        ranked.question.text
+        for ranked in answerable
+        if not is_expected_section_found(ranked, max_results, min_similarity)
+    } | {
+        ranked.question
+        for ranked in unanswerable
+        if keep_relevant_sections(ranked.ranked_sections, max_results, min_similarity)
+    }
+
+
 def score_search(
     answerable: list[RankedAnswerable],
     unanswerable: list[RankedUnanswerable],

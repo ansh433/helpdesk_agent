@@ -1,6 +1,7 @@
 """Check indexing and search mechanics with stand-in embeddings. Quality is scored by the search test."""
 
 import os
+from dataclasses import replace
 
 import psycopg
 import pytest
@@ -81,6 +82,21 @@ def test_results_stop_at_the_maximum(connection, policies_search):
     search_one = create_policies_search(create_stand_in_embedder(), max_results=1, min_similarity=0)
 
     assert len(search_one("leave and laptop").results) == 1
+
+
+def test_the_closest_section_comes_first(policies_search):
+    found = policies_search("leave leave leave laptop laptop")
+
+    assert [passage.section for passage in found.results] == [LEAVE.section, LAPTOP.section]
+
+
+def test_an_edited_section_replaces_the_index(connection):
+    embedder = create_stand_in_embedder()
+    replace_index_if_changed(connection, [LEAVE, LAPTOP], embedder)
+    edited = replace(LEAVE, text="3.1 Ask for leave a month early.")
+
+    assert replace_index_if_changed(connection, [edited, LAPTOP], embedder)
+    assert rank_sections_by_similarity(connection, embedder, "leave")[0].text == edited.text
 
 
 def test_unchanged_policies_are_not_embedded_again(connection):
