@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from langchain.embeddings import init_embeddings
 from langchain_core.embeddings import Embeddings
 
+from helpdesk.model_connection import retry_connection_sync
 from helpdesk.model_providers import require_api_key
 from helpdesk.policy_search.sections import PolicySection
 
@@ -39,10 +40,13 @@ class PolicyEmbedder:
         )
 
     def embed_formatted_sections(self, formatted_sections: list[str]) -> list[list[float]]:
-        return self.provider_client.embed_documents(formatted_sections)
+        return retry_connection_sync(
+            lambda: self.provider_client.embed_documents(formatted_sections)
+        )
 
     def embed_question(self, question: str) -> list[float]:
-        return self.provider_client.embed_query(self.text_format.question.format(question=question))
+        formatted_question = self.text_format.question.format(question=question)
+        return retry_connection_sync(lambda: self.provider_client.embed_query(formatted_question))
 
 
 def create_policy_embedder(model: str) -> PolicyEmbedder:

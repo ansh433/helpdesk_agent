@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from google import genai
 from google.genai import types
 
+from helpdesk.model_connection import retry_connection
 from helpdesk.model_providers import require_api_key
 
 SUPPORTED_PROVIDER = "google_genai"
@@ -32,9 +33,11 @@ class SpeechModels:
     async def transcribe(self, recording: bytes, media_type: str) -> str:
         """Return the words that were spoken, or empty text if there were none."""
         async with asyncio.timeout(self.timeout_seconds):
-            response = await self.provider_client.aio.models.generate_content(
-                model=self.transcription_model,
-                contents=types.Part.from_bytes(data=recording, mime_type=media_type),
+            response = await retry_connection(
+                lambda: self.provider_client.aio.models.generate_content(
+                    model=self.transcription_model,
+                    contents=types.Part.from_bytes(data=recording, mime_type=media_type),
+                )
             )
         return "".join(part.text or "" for part in response.parts or []).strip()
 
@@ -44,13 +47,15 @@ class SpeechModels:
             prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.speech_voice)
         )
         async with asyncio.timeout(self.timeout_seconds):
-            response = await self.provider_client.aio.models.generate_content(
-                model=self.speech_model,
-                contents=text,
-                config=types.GenerateContentConfig(
-                    response_modalities=["AUDIO"],
-                    speech_config=types.SpeechConfig(voice_config=voice),
-                ),
+            response = await retry_connection(
+                lambda: self.provider_client.aio.models.generate_content(
+                    model=self.speech_model,
+                    contents=text,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["AUDIO"],
+                        speech_config=types.SpeechConfig(voice_config=voice),
+                    ),
+                )
             )
         audio = b"".join(
             part.inline_data.data for part in response.parts or [] if part.inline_data
