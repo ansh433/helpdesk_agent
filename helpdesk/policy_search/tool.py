@@ -5,7 +5,11 @@ import psycopg
 from pydantic import BaseModel, Field
 
 from helpdesk.policy_search.embeddings import PolicyEmbedder
-from helpdesk.policy_search.search import keep_relevant_sections, rank_sections_by_similarity
+from helpdesk.policy_search.search import (
+    RankedSection,
+    keep_relevant_sections,
+    rank_sections_by_similarity,
+)
 
 DESCRIPTION = """\
 Search the company's official HR and IT policies and guides. Use it for any question about company \
@@ -42,10 +46,18 @@ PoliciesSearch = Callable[[str], PolicySearchResults]
 def create_policies_search(
     embedder: PolicyEmbedder, max_results: int, min_similarity: float
 ) -> PoliciesSearch:
-    def policies_search(query: Query) -> PolicySearchResults:
+    def rank_live_sections(question: str) -> list[RankedSection]:
         with psycopg.connect() as connection:
-            ranked_sections = rank_sections_by_similarity(connection, embedder, query)
+            return rank_sections_by_similarity(connection, embedder, question)
 
+    return create_search_of(rank_live_sections, max_results, min_similarity)
+
+
+def create_search_of(
+    rank_sections: Callable[[str], list[RankedSection]], max_results: int, min_similarity: float
+) -> PoliciesSearch:
+    def policies_search(query: Query) -> PolicySearchResults:
+        ranked_sections = rank_sections(query)
         passages = [
             PolicyPassage(document=found.document, section=found.section, text=found.text)
             for found in keep_relevant_sections(ranked_sections, max_results, min_similarity)
