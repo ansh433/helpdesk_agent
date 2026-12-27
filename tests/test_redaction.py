@@ -25,6 +25,13 @@ redactor = create_redactor("hr@example.com, IT@example.com")
         ("Card 4111111111111111", "Card [CARD]"),
         ("Card 3782 822463 10005", "Card [CARD]"),
         ("Account 001234567890123", "Account [ACCOUNT NUMBER]"),
+        ("+9/1/9/0/0/0/0/0/0/0/3/0/1", "[PHONE]"),
+        ("+9/1/ /9/0/0/0/0/ /0/0/3/0/1 is it", "[PHONE] is it"),
+        ("9, 0, 0, 0, 0, 0, 0, 3, 0, 1.", "[PHONE]."),
+        ("plus nine one, nine zero zero zero zero, zero zero three zero one", "[PHONE]"),
+        ("Call nine double zero double zero zero zero three zero one", "Call [PHONE]"),
+        ("Call 90000/00301", "Call [PHONE]"),
+        ("Call **90000** **00301**", "Call **[PHONE]**"),
     ],
 )
 def test_private_details_are_hidden(text, redacted):
@@ -43,6 +50,11 @@ def test_private_details_are_hidden(text, redacted):
         "Leave from 2026-12-24 to 2026-12-31, or 24/12/2026 to 31/12/2026.",
         "Be available from 11:00 to 16:00 [Work from home policy, 3.1].",
         "Leave year 2026 to 2027",
+        "Clauses 1, 2, 3, 4, 5, 6, 7, 8 and 9 apply.",
+        "On 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12 May.",
+        "One laptop, one monitor and two chargers.",
+        "Between ₹75000 and ₹80000, or 75000, 80000.",
+        "| 75000 | 80000 |",
     ],
 )
 def test_ordinary_details_are_kept(text):

@@ -7,23 +7,10 @@ noticed: move the test to the file for that part of the code, without the mark.
 import pytest
 
 from helpdesk.chat.citations import remove_unsupported_citations
-from helpdesk.chat.redaction import create_redactor
 from helpdesk.policy_search.sections import split_into_sections
 from helpdesk.policy_search.tool import PolicyPassage
 
 known_weakness = pytest.mark.xfail(strict=True, raises=AssertionError)
-
-
-@known_weakness
-@pytest.mark.parametrize(
-    "phone",
-    [
-        "+9/1/9/0/0/0/0/0/0/0/3/0/1",
-        "plus nine one, nine zero zero zero zero, zero zero three zero one",
-    ],
-)
-def test_a_phone_number_is_hidden_however_it_is_written(phone):
-    assert create_redactor("").redact(phone) == "[PHONE]"
 
 
 @known_weakness
