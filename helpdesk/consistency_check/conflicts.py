@@ -15,6 +15,7 @@ from helpdesk.consistency_check.shared_facts import (
     LEAVE_YEAR_END,
     YEARLY_LEAVE_DAYS,
 )
+from helpdesk.login.credentials import LoginLock
 
 
 def find_leave_allowance_conflicts(
@@ -117,5 +118,21 @@ def find_equipment_conflicts(documents: PolicyDocuments, records: EmployeeRecord
                 f"assets gives {employee.employee_id} no {EQUIPMENT_EVERY_EMPLOYEE_HAS}, "
                 "but the policy provides one to every employee."
             )
+
+    return conflicts
+
+
+def find_login_lock_conflicts(documents: PolicyDocuments, login_lock: LoginLock) -> list[str]:
+    conflicts = []
+    locked_accounts = section_text(documents.password_guide, 4)
+    minutes = f"{login_lock.duration.total_seconds() / 60:.0f} minutes"
+
+    if f"after {login_lock.max_attempts} wrong password attempts" not in locked_accounts:
+        conflicts.append(
+            "Password and account guide, section 4 does not say that an account is locked after "
+            f"{login_lock.max_attempts} wrong password attempts."
+        )
+    if f"lasts {minutes}" not in locked_accounts or f"after {minutes}" not in locked_accounts:
+        conflicts.append(f"Password and account guide, section 4 does not say {minutes} everywhere.")
 
     return conflicts

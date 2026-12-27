@@ -15,6 +15,7 @@ from helpdesk.chat.message_check import MessageChecker
 from helpdesk.chat.models import create_chat_model
 from helpdesk.chat.redaction import create_redactor
 from helpdesk.chat.routes import create_chat_router
+from helpdesk.login.credentials import read_login_lock
 from helpdesk.login.routes import create_login_router
 from helpdesk.model_providers import MissingApiKey
 from helpdesk.page.routes import add_page
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
         create_login_router(
             token_signing_key=token_signing_key,
             token_lifetime=timedelta(minutes=int(os.environ["TOKEN_LIFETIME_MINUTES"])),
+            login_lock=read_login_lock(),
         )
     )
     app.include_router(

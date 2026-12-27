@@ -1,6 +1,7 @@
 """Change one side of each shared fact and confirm that the check notices."""
 
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -10,6 +11,7 @@ from helpdesk.consistency_check.conflicts import (
     find_half_day_conflicts,
     find_leave_allowance_conflicts,
     find_leave_year_conflicts,
+    find_login_lock_conflicts,
 )
 from helpdesk.consistency_check.employee_records import (
     Asset,
@@ -19,6 +21,7 @@ from helpdesk.consistency_check.employee_records import (
 )
 from helpdesk.consistency_check.policy_documents import read_policy_documents
 from helpdesk.database_setup.sample_data import read_csv_rows
+from helpdesk.login.credentials import LoginLock
 
 ALL_CHECKS = [
     find_leave_allowance_conflicts,
@@ -105,3 +108,12 @@ def test_asset_outside_the_policy_is_a_conflict(asset_type, documents, records):
     changed = replace(records, assets=[*records.assets, extra_asset])
 
     assert find_equipment_conflicts(documents, changed)
+
+
+@pytest.mark.parametrize(("max_attempts", "minutes", "conflicts"), [(5, 30, 0), (3, 30, 1), (5, 15, 1)])
+def test_a_login_lock_that_differs_from_the_guide_is_a_conflict(
+    max_attempts, minutes, conflicts, documents
+):
+    login_lock = LoginLock(max_attempts, timedelta(minutes=minutes))
+
+    assert len(find_login_lock_conflicts(documents, login_lock)) == conflicts

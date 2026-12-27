@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS logins (
     password_hash text NOT NULL
 );
 
+-- Stops password guessing. Added separately, so that a database from before gets them too.
+ALTER TABLE logins
+    ADD COLUMN IF NOT EXISTS failed_attempts integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS locked_until timestamptz; -- empty means never locked since the last login
+
 CREATE SEQUENCE IF NOT EXISTS ticket_numbers START 1001;
 
 CREATE TABLE IF NOT EXISTS tickets (
