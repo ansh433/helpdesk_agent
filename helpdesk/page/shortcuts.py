@@ -16,4 +16,6 @@ SHORTCUTS = [
     Shortcut(command="/equipment", message="What equipment do I have?"),
     Shortcut(command="/notice", message="How much notice do I need to give for a week off?"),
     Shortcut(command="/ticket", message="Raise a ticket about ", is_complete=False),
+    # The page itself recognises this message, followed by an ID. See static/trail.js.
+    Shortcut(command="/answer", message="Look up answer ", is_complete=False),
 ]
