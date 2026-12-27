@@ -54,3 +54,11 @@ CREATE TABLE IF NOT EXISTS policy_sections (
     embedding       vector NOT NULL, -- no fixed size, because it depends on the model
     PRIMARY KEY (document, section)
 );
+
+-- How each answer was made. Grievances are never saved. The MCP server's user can't read it.
+CREATE TABLE IF NOT EXISTS answer_trails (
+    trail_id    uuid PRIMARY KEY,
+    asked_by    text NOT NULL REFERENCES employees,
+    answered_at timestamptz NOT NULL,
+    trail       jsonb NOT NULL -- private details are hidden before it is saved
+);

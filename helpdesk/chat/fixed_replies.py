@@ -34,3 +34,20 @@ def unfinished_reply(department: DepartmentInCharge, created_ticket_ids: list[st
         f"I couldn't finish this request. {DEPARTMENT_NAMES[department]} can look into it: "
         "ask me to raise a ticket and describe what you need."
     )
+
+
+def unconfirmed_reply(
+    department: DepartmentInCharge, has_sources: bool, created_ticket_ids: list[str]
+) -> str:
+    """For an answer that still didn't match the policies after a correction."""
+    sentences = ["I couldn't write an answer that I'm sure matches the policies."]
+    if has_sources:
+        sentences.append("The closest rules are quoted below, word for word.")
+    if created_ticket_ids:
+        sentences.append(f"I did raise a ticket for you: {', '.join(created_ticket_ids)}.")
+    else:
+        sentences.append(
+            f"{DEPARTMENT_NAMES[department]} can tell you for certain: "
+            "ask me to raise a ticket and include your question."
+        )
+    return " ".join(sentences)

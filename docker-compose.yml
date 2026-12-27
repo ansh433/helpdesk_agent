@@ -74,7 +74,7 @@ services:
       database_setup:
         condition: service_completed_successfully
 
-  # Needs an API key in .env, like the app. Skips the work when the policies haven't changed.
+  # Needs an API key in .env, like the app. Changed policies wait for approval in policy_preview.
   policy_index:
     image: helpdesk-agent
     pull_policy: never
@@ -95,6 +95,8 @@ services:
       MCP_SERVER_URL: http://mcp-server:8001/mcp
       MESSAGE_CHECK_MODEL: ${MESSAGE_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      ANSWER_CHECK: ${ANSWER_CHECK:-on}
+      ANSWER_CHECK_MODEL: ${ANSWER_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       TRANSCRIPTION_MODEL: ${TRANSCRIPTION_MODEL:-google_genai:gemini-3.5-transcribe}
       SPEECH_MODEL: ${SPEECH_MODEL:-google_genai:gemini-3.8-flash-lite-tts}
       SPEECH_VOICE: ${SPEECH_VOICE:-Kore}
@@ -153,6 +155,20 @@ services:
       policy_index:
         condition: service_completed_successfully
 
+  # Measure the check on answers: mistakes it finds, and right answers it rejects. Takes 3 minutes:
+  #   docker compose run --build --rm answer_check_test
+  answer_check_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.answer_check_test
+    environment:
+      <<: *provider-keys
+      ANSWER_CHECK_MODEL: ${ANSWER_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
+
   # Ask the running helpdesk every test question with the real model. Raises one real ticket.
   # The free tier makes this take several minutes; add "--group ten" for only the 10 questions:
   #   docker compose run --build --rm answer_test
@@ -169,6 +185,47 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  # Ask again every question that was once answered wrongly. Fails if a fixed one is wrong again:
+  #   docker compose run --build --rm regression_test
+  # Record a wrong answer with "add", and mark it as fixed with "fixed" (--help explains both).
+  regression_test:
+    profiles: [tests]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.regression_test
+    environment:
+      APP_URL: http://app:8000
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-helpdesk-demo-2026}
+    volumes:
+      # So that new cases end up in the repository.
+      - ./regressions:/app/regressions
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # After editing a policy, see which answers change, then approve or reject the edit:
+  #   docker compose run --build --rm policy_preview
+  policy_preview:
+    profiles: [tools]
+    build:
+      context: .
+      target: app
+    image: helpdesk-agent
+    entrypoint: python -m helpdesk.policy_preview
+    environment:
+      <<: [*database-connection, *provider-keys, *policy-search]
+      AGENT_MODEL: ${AGENT_MODEL:-google_genai:gemini-3.5-flash-lite}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
+      MAX_AGENT_TURNS: ${MAX_AGENT_TURNS:-5}
+      TOOL_TIMEOUT_SECONDS: ${TOOL_TIMEOUT_SECONDS:-15}
+      OFFICIAL_EMAILS: ${OFFICIAL_EMAILS:-hr@example.com,it@example.com}
+      COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Kolkata}
+    depends_on:
+      policy_index:
+        condition: service_completed_successfully
 
   # Run all tests, including the ones that need the running services, with:
   #   docker compose run --build --rm tests

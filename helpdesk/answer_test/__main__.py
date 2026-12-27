@@ -4,14 +4,11 @@ The checks catch wrong facts and sources. Read the printed answers as well, clai
 """
 
 import argparse
-import os
 import sys
-import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-import httpx2
-
+from helpdesk.answer_test.problems import find_problems
 from helpdesk.answer_test.questions import (
     COVERED_QUESTIONS,
     GRIEVANCE_QUESTIONS,
@@ -21,14 +18,11 @@ from helpdesk.answer_test.questions import (
     TEN_QUESTIONS,
     AnswerTest,
 )
+from helpdesk.answer_test.running_helpdesk import ask, log_in
 from helpdesk.chat.assistant import ChatReply
 
 # Low, because the free tier allows only a few model calls per minute.
 QUESTIONS_AT_ONCE = 2
-REPLY_TIMEOUT_SECONDS = 300
-# The helpdesk answers 503 when that limit lasts longer than its own retries.
-ATTEMPTS_WHEN_UNAVAILABLE = 6
-SECONDS_BETWEEN_ATTEMPTS = 20
 
 GROUPS = {
     "ten": ("The 10 test questions", TEN_QUESTIONS),
@@ -73,60 +67,6 @@ def main() -> None:
             has_failures = has_failures or passed < len(tested_answers)
 
     sys.exit(1 if has_failures else 0)
-
-
-def log_in(email: str) -> str:
-    response = httpx2.post(
-        f"{os.environ['APP_URL']}/login",
-        json={"email": email, "password": os.environ["DEMO_PASSWORD"]},
-    )
-    response.raise_for_status()
-    return response.json()["access_token"]
-
-
-def ask(question: str, access_token: str) -> ChatReply:
-    for attempt in range(1, ATTEMPTS_WHEN_UNAVAILABLE + 1):
-        response = httpx2.post(
-            f"{os.environ['APP_URL']}/chat",
-            json={"message": question},
-            headers={"Authorization": f"Bearer {access_token}"},
-            timeout=REPLY_TIMEOUT_SECONDS,
-        )
-        if response.status_code != 503 or attempt == ATTEMPTS_WHEN_UNAVAILABLE:
-            break
-        time.sleep(SECONDS_BETWEEN_ATTEMPTS)
-    response.raise_for_status()
-    return ChatReply.model_validate(response.json())
-
-
-def find_problems(test: AnswerTest, reply: ChatReply) -> list[str]:
-    # Models write both kinds of apostrophe.
-    answer = reply.answer.lower().replace("’", "'")
-    problems: list[str] = []
-
-    if reply.label != test.expected_label:
-        problems.append(f"label is {reply.label}, not {test.expected_label}")
-    problems += [f'lacks "{text}"' for text in test.must_contain if text.lower() not in answer]
-    problems += [f'contains "{text}"' for text in test.must_not_contain if text.lower() in answer]
-    if test.must_contain_one_of and not any(
-        text.lower() in answer for text in test.must_contain_one_of
-    ):
-        problems.append("contains none of the expected phrases")
-    problems += [
-        f"doesn't cite {document}, {clause}"
-        for document, clause in test.must_cite
-        if (document, clause) not in {(source.document, source.clause) for source in reply.sources}
-    ]
-    if test.must_cite_section:
-        document, section_number = test.must_cite_section
-        if not any(
-            source.document == document and source.clause.startswith(f"{section_number}.")
-            for source in reply.sources
-        ):
-            problems.append(f"doesn't cite {document}, section {section_number}")
-    if test.must_cite_nothing and reply.sources:
-        problems.append("cites a policy")
-    return problems
 
 
 def print_tested_answer(number: int, tested: TestedAnswer) -> None:

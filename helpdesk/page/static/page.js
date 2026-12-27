@@ -1,6 +1,7 @@
 import {
   HelpdeskUnavailable,
   LoginExpired,
+  fetchAnswerTrail,
   fetchPageSettings,
   logIn,
   sendMessage,
@@ -12,6 +13,7 @@ import { stopReadingAloud } from "./reading-aloud.js";
 import { canRecord, startRecording } from "./recorder.js";
 import { closeShortcutMenu, connectShortcutMenu } from "./shortcut-menu.js";
 import { fileExchange, forgetExchanges, showAllTopics } from "./topics.js";
+import { readAnswerId } from "./trail.js";
 
 const ROLE_NAMES = { employee: "Employee", hr: "HR", it: "IT" };
 
@@ -121,7 +123,9 @@ messageForm.addEventListener("submit", (event) => {
   if (!message) return;
 
   messageInput.value = "";
-  sendTypedQuestion(message);
+  const answerId = readAnswerId(message);
+  if (answerId) lookUpAnswer(message, answerId);
+  else sendTypedQuestion(message);
 });
 
 messageInput.addEventListener("keydown", (event) => {
@@ -135,6 +139,16 @@ async function sendTypedQuestion(message) {
   const exchange = addExchange({ isSpoken: false });
   exchange.showQuestion(message);
   await showReplyTo(exchange, (token) => sendMessage(message, token));
+}
+
+async function lookUpAnswer(message, answerId) {
+  const exchange = addExchange({ isSpoken: false });
+  exchange.showQuestion(message);
+  await showResultIn(
+    exchange,
+    (token) => fetchAnswerTrail(answerId, token),
+    (trail) => exchange.showTrail(trail),
+  );
 }
 
 function showStarters() {
@@ -233,19 +247,25 @@ function addExchange({ isSpoken }) {
   return exchange;
 }
 
-/** Shows that the question is being worked on, then the reply or what went wrong. */
 async function showReplyTo(exchange, requestReply) {
+  await showResultIn(exchange, requestReply, (reply) => {
+    exchange.showReply(reply);
+    fileExchange(exchange, reply);
+  });
+}
+
+/** Shows that the question is being worked on, then the result or what went wrong. */
+async function showResultIn(exchange, requestResult, showResult) {
   const tokenAtStart = accessToken;
   exchange.showWaiting();
   scrollToExchange(exchange);
   setComposerEnabled(false);
 
   try {
-    const reply = await requestReply(tokenAtStart);
-    // Someone may have logged out, or in as another person, while the reply was on its way.
+    const result = await requestResult(tokenAtStart);
+    // Someone may have logged out, or in as another person, while the result was on its way.
     if (accessToken !== tokenAtStart) return;
-    exchange.showReply(reply);
-    fileExchange(exchange, reply);
+    showResult(result);
   } catch (error) {
     if (accessToken !== tokenAtStart) return;
     if (error instanceof LoginExpired) {
@@ -254,7 +274,7 @@ async function showReplyTo(exchange, requestReply) {
     }
     const tryAgain = () => {
       // One question at a time.
-      if (!sendButton.disabled) showReplyTo(exchange, requestReply);
+      if (!sendButton.disabled) showResultIn(exchange, requestResult, showResult);
     };
     exchange.showFailure(
       error.message,

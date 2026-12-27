@@ -3,6 +3,7 @@
 import { createButton, createElement, initialsOf } from "./elements.js";
 import { createQuotes, createRecordTables, nameOf } from "./evidence.js";
 import { createReadAloudButton } from "./reading-aloud.js";
+import { createAnswerIdLine, createTrailSummary } from "./trail.js";
 
 const LOUDNESS_BARS = 7;
 
@@ -48,7 +49,12 @@ export function createExchange(person, { isSpoken }) {
       ];
       if (quotes) content.push(quotes);
       if ("spoken_answer_wav_base64" in reply) content.push(createSpokenPart(reply));
+      if (reply.trail_id) content.push(createAnswerIdLine(reply.trail_id));
       showAnswer(reply.label === "injection" ? "refused" : "", ...content);
+    },
+
+    showTrail(trail) {
+      showAnswer("", ...createTrailSummary(trail));
     },
 
     /** `tryAgain` is left out when the same question would fail again. */

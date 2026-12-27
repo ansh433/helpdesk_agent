@@ -1,115 +1,20 @@
 """Run the helpdesk app."""
 
-import logging
-import os
 import sys
-from datetime import timedelta
-from zoneinfo import ZoneInfo
 
 import uvicorn
-from fastapi import FastAPI
 
-from helpdesk.chat.agent import Agent
-from helpdesk.chat.assistant import HelpdeskAssistant
-from helpdesk.chat.message_check import MessageChecker
-from helpdesk.chat.models import create_chat_model
-from helpdesk.chat.redaction import create_redactor
-from helpdesk.chat.routes import create_chat_router
-from helpdesk.login.routes import create_login_router
+from helpdesk.app import create_app
 from helpdesk.model_providers import MissingApiKey
-from helpdesk.page.routes import add_page
-from helpdesk.policy_search.embeddings import create_policy_embedder
-from helpdesk.policy_search.tool import create_policies_search
-from helpdesk.voice.routes import create_voice_router
-from helpdesk.voice.speech_models import SpeechModels, create_speech_models
 
 PORT = 8000
 
-logger = logging.getLogger("helpdesk")
-
-
-def create_assistant() -> HelpdeskAssistant:
-    model_timeout_seconds = float(os.environ["MODEL_TIMEOUT_SECONDS"])
-    return HelpdeskAssistant(
-        message_checker=MessageChecker(
-            create_chat_model(os.environ["MESSAGE_CHECK_MODEL"], model_timeout_seconds)
-        ),
-        agent=Agent(
-            model=create_chat_model(os.environ["AGENT_MODEL"], model_timeout_seconds),
-            max_turns=int(os.environ["MAX_AGENT_TURNS"]),
-            tool_timeout_seconds=float(os.environ["TOOL_TIMEOUT_SECONDS"]),
-        ),
-        redactor=create_redactor(os.environ["OFFICIAL_EMAILS"]),
-        policies_search=create_policies_search(
-            create_policy_embedder(os.environ["EMBEDDING_MODEL"]),
-            max_results=int(os.environ["POLICY_SEARCH_MAX_RESULTS"]),
-            min_similarity=float(os.environ["POLICY_SEARCH_MIN_SIMILARITY"]),
-        ),
-        mcp_server_url=os.environ["MCP_SERVER_URL"],
-        company_timezone=ZoneInfo(os.environ["COMPANY_TIMEZONE"]),
-        hr_email=os.environ["HR_EMAIL"],
-    )
-
-
-def create_speech_models_if_possible() -> SpeechModels | None:
-    """Without the speech provider's key, for example when only OpenAI is used, typing still works."""
-    try:
-        return create_speech_models(
-            transcription_model=os.environ["TRANSCRIPTION_MODEL"],
-            speech_model=os.environ["SPEECH_MODEL"],
-            speech_voice=os.environ["SPEECH_VOICE"],
-            timeout_seconds=float(os.environ["MODEL_TIMEOUT_SECONDS"]),
-        )
-    except MissingApiKey as error:
-        logger.warning("Voice is off. %s", error)
-        return None
-
 
 def main() -> None:
-    logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
-    logger.setLevel(logging.INFO)
-
-    token_signing_key = os.environ["TOKEN_SIGNING_KEY"]
-    max_message_length = int(os.environ["MAX_MESSAGE_LENGTH"])
-    max_recording_seconds = int(os.environ["MAX_RECORDING_SECONDS"])
-
     try:
-        assistant = create_assistant()
+        app = create_app()
     except MissingApiKey as error:
         sys.exit(f"Helpdesk not started. {error}")
-    speech_models = create_speech_models_if_possible()
-
-    app = FastAPI(title="HR/IT helpdesk")
-    app.include_router(
-        create_login_router(
-            token_signing_key=token_signing_key,
-            token_lifetime=timedelta(minutes=int(os.environ["TOKEN_LIFETIME_MINUTES"])),
-        )
-    )
-    app.include_router(
-        create_chat_router(
-            assistant,
-            token_signing_key=token_signing_key,
-            max_message_length=max_message_length,
-        )
-    )
-    if speech_models is not None:
-        app.include_router(
-            create_voice_router(
-                assistant,
-                speech_models,
-                token_signing_key=token_signing_key,
-                max_message_length=max_message_length,
-                max_recording_seconds=max_recording_seconds,
-            )
-        )
-    add_page(
-        app,
-        demo_password=os.environ["DEMO_PASSWORD"],
-        max_message_length=max_message_length,
-        max_recording_seconds=max_recording_seconds,
-        is_voice_available=speech_models is not None,
-    )
     uvicorn.run(app, host="0.0.0.0", port=PORT)
 
 

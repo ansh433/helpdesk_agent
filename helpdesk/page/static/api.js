@@ -36,6 +36,13 @@ export async function sendRecording(recording, accessToken) {
   return readReply(response);
 }
 
+export async function fetchAnswerTrail(answerId, accessToken) {
+  const response = await send(`/answer-trails/${answerId}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return readReply(response);
+}
+
 async function send(path, options) {
   try {
     return await fetch(path, options);

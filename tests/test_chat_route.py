@@ -1,9 +1,12 @@
 """Check what surrounds the assistant's work: login, message limits, refusals, tickets and failures."""
 
+from datetime import UTC, date, datetime
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from helpdesk.chat import assistant as assistant_module
 from helpdesk.chat.agent import AgentAnswer, TurnCapReached
 from helpdesk.chat.routes import create_chat_router
 from tests.stand_in_assistant import (
@@ -30,7 +33,7 @@ def send(message, checker=None, agent=None, token=VALID_TOKEN):
     )
 
 
-def test_an_allowed_message_gets_the_agents_answer():
+def test_an_allowed_message_gets_the_agents_answer(saved_trails):
     assert send("Hi?").json() == {
         "answer": "Yes.",
         "label": "allowed",
@@ -38,6 +41,7 @@ def test_an_allowed_message_gets_the_agents_answer():
         "leave": [],
         "equipment": [],
         "created_tickets": [],
+        "trail_id": str(saved_trails[0].trail_id),
     }
 
 
@@ -89,7 +93,7 @@ def test_without_a_verdict_the_agent_does_not_run():
 
 def test_everything_in_the_reply_is_redacted():
     agent = StandInAgent(
-        AgentAnswer("Call +91 90000 00301."), ticket_title="Call me on 90000 00102"
+        AgentAnswer("Call +91 90000 00301.", ()), ticket_title="Call me on 90000 00102"
     )
     reply = send("Hi?", agent=agent).json()
 
@@ -119,3 +123,23 @@ def test_a_created_ticket_is_never_hidden_by_a_failure(outcome):
 
 def test_a_failure_without_a_ticket_says_try_later():
     assert send("Hi?", agent=StandInAgent(TimeoutError())).status_code == 503
+
+
+def test_a_ticket_is_raised_by_the_person_logged_in():
+    agent = StandInAgent(ticket_title="Broken screen")
+    send("Hi?", agent=agent)
+
+    assert agent.ticket_reply == "T1001 for E102"
+
+
+def test_today_is_the_companys_date_not_the_servers(monkeypatch):
+    class LateEveningInUtc(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 24, 20, 0, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(assistant_module, "datetime", LateEveningInUtc)
+    agent = StandInAgent()
+    send("Hi?", agent=agent)
+
+    assert agent.today == date(2026, 12, 25)
