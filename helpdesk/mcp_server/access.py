@@ -1,4 +1,8 @@
-"""Who may see whose records. Every data tool asks here before reading any employee data."""
+"""Who may see whose records. Every data tool asks here before reading any employee data.
+
+The database repeats these rules as a second lock: a change here also belongs in
+database_setup/record_access.sql.
+"""
 
 from typing import Literal
 

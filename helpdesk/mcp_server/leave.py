@@ -6,6 +6,7 @@ from psycopg.rows import class_row
 from pydantic import BaseModel, Field
 
 from helpdesk.mcp_server.caller import get_caller
+from helpdesk.mcp_server.database import connect_as
 from helpdesk.mcp_server.employees import (
     Employee,
     explain_failed_lookup,
@@ -40,7 +41,7 @@ def leave_get_balance(
     ] = "",
 ) -> EmployeeLeave:
     caller = get_caller()
-    with psycopg.connect() as connection:
+    with connect_as(caller) as connection:
         found = find_employee_for_caller(connection, caller, employee, "leave")
         if not isinstance(found, Employee):
             raise ToolError(explain_failed_lookup(found))
