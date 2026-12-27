@@ -69,3 +69,9 @@ def test_every_search_test_question_points_to_a_real_section():
     real_sections = {(section.document, section.section) for section in read_policy_sections()}
 
     assert {(q.document, q.section) for q in ANSWERABLE_QUESTIONS} <= real_sections
+
+
+def test_a_section_number_without_a_dot_is_not_dropped():
+    policy = "# Travel policy\n\n## 1 Booking\n\n1.1 Book early.\n\n## 2. Contact\n\n2.1 Ask HR."
+
+    assert len(split_into_sections(policy, "travel.md")) == 2

@@ -45,6 +45,8 @@ def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> 
         for passage in passages
         for clause, text in CLAUSE_WITH_TEXT.findall(passage.text)
     }
+    # Longest first, so "Leave policy" isn't found inside "Parental leave policy".
+    titles = sorted({passage.document for passage in passages}, key=len, reverse=True)
     sources: list[Source] = []
     removed_citations: list[str] = []
 
@@ -52,9 +54,10 @@ def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> 
         supported: list[Source] = []
         unsupported: list[str] = []
         document = ""
-        for part in re.split("[,;]", citation.group(1)):
+        for part in re.split("[,;]", replace_titles_with_marks(citation.group(1), titles)):
             # A part without a document name, such as "1.3", belongs to the last one named.
-            document = CONNECTING_WORDS.sub("", CLAUSE.sub("", part)) or document
+            named = CONNECTING_WORDS.sub("", CLAUSE.sub("", part))
+            document = put_titles_back(named, titles) or document
             for clause in CLAUSE.findall(part):
                 if source := returned_clauses.get((document.lower(), clause)):
                     supported.append(source)
@@ -71,6 +74,24 @@ def remove_unsupported_citations(answer: str, passages: list[PolicyPassage]) -> 
 
     checked_answer = CITATION.sub(keep_supported_clauses, answer).strip()
     return CheckedAnswer(checked_answer, sources, removed_citations)
+
+
+def replace_titles_with_marks(citation: str, titles: list[str]) -> str:
+    """A title may contain a comma, "and" or a number, which would otherwise split the citation."""
+    for index, title in enumerate(titles):
+        citation = re.sub(re.escape(title), title_mark(index), citation, flags=re.IGNORECASE)
+    return citation
+
+
+def put_titles_back(name: str, titles: list[str]) -> str:
+    for index, title in enumerate(titles):
+        name = name.replace(title_mark(index), title)
+    return name
+
+
+def title_mark(index: int) -> str:
+    """One character that no real text uses, so it can't be mistaken for part of a citation."""
+    return chr(0xE000 + index)
 
 
 def remove_citations(answer: str) -> str:

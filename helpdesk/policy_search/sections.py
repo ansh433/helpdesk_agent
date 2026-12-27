@@ -6,7 +6,7 @@ POLICIES_FOLDER = Path(__file__).parents[2] / "policies"
 
 DOCUMENT_TITLE = re.compile(r"^# (.+)$", re.MULTILINE)
 SECTION_HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
-STARTS_WITH_SECTION_NUMBER = re.compile(r"\d+\. ")
+STARTS_WITH_SECTION_NUMBER = re.compile(r"\d+\.? ")
 
 
 @dataclass(frozen=True)
