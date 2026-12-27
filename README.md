@@ -35,7 +35,7 @@ Everything in the database is made up. To speak a question, press **Speak**, the
 | RAG with sources | Six policy documents, one vector per numbered section in pgvector. Answers cite the clause, and the page shows its exact words |
 | MCP and Postgres | A separate MCP server with two read-only tools, `leave_get_balance` and `assets_get_assigned`. The model never writes SQL |
 | Guardrails | Injection and off-topic messages are refused before the agent runs. Private details are hidden in every reply |
-| Testing | [The 10 questions and their answers](#the-10-test-questions), plus 315 automated tests |
+| Testing | [The 10 questions and their answers](#the-10-test-questions), plus 326 automated tests |
 | Voice | Gemini turns speech into text and reads the answer aloud. Spoken text goes through the same code as typed text, so it gets the same guardrails |
 | Bonus | A mock `tickets_create` tool, `docker-compose.yml` and `.env.example` |
 
@@ -133,7 +133,8 @@ I attacked the finished app with trick questions, changed policies and bugs that
 | 40 wrong passwords in a row, and the next login still worked | There was no lock, although the Password guide promises one | Lock for 30 minutes after 5 wrong tries | The right password is refused while locked. Other accounts aren't affected |
 | A 20 MB message froze the app for everyone | It was read in full before the length check | Oversized requests are refused before they are read | Before: others waited 4 seconds. Now: refused in under 0.1 seconds |
 | Policy questions failed when the MCP server was down | The app connected to it for every question | Only record questions need it now | Policy questions are still answered, with sources |
-| 7 tests failed inside Docker but nowhere else | A file was missing from the test image | Added it, after running everything from a clean clone | All 315 tests pass |
+| 7 tests failed inside Docker but nowhere else | A file was missing from the test image | Added it, after running everything from a clean clone | All 326 tests pass |
+| Voice and chat failed on an unreliable network | One dropped connection to the model ended the whole request | Only the dropped model call is tried again, up to 4 times in all. The request isn't, so a ticket can't be raised twice | Two drops in a row no longer cause a failure |
 
 **Still weak**
 
