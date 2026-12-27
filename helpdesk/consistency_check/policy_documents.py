@@ -11,14 +11,14 @@ NAME_AND_NUMBER_ROW = re.compile(r"^\| (\w+) \| (\d+) \|", re.MULTILINE)
 class PolicyDocuments:
     leave_policy: str
     laptop_policy: str
-    vpn_guide: str
+    password_guide: str
 
 
 def read_policy_documents() -> PolicyDocuments:
     return PolicyDocuments(
         leave_policy=(POLICIES_FOLDER / "leave-policy.md").read_text(encoding="utf-8"),
         laptop_policy=(POLICIES_FOLDER / "laptop-and-software-policy.md").read_text(encoding="utf-8"),
-        vpn_guide=(POLICIES_FOLDER / "vpn-and-connection-guide.md").read_text(encoding="utf-8"),
+        password_guide=(POLICIES_FOLDER / "password-and-account-guide.md").read_text(encoding="utf-8"),
     )
 
 

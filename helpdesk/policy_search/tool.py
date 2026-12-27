@@ -16,8 +16,9 @@ Search the company's official HR and IT policies and guides. Use it for any ques
 rules, what is allowed, or how to do something at work. Always search before saying a topic isn't \
 covered. Do not use it for a person's own records, such as their leave balance or equipment. If a \
 question covers two topics, search once for each. Answer only from the returned text and cite the \
-document and clause. If nothing relevant is returned, say the policies don't cover it and offer to \
-raise a ticket."""
+document and clause. Check `applies_to` before you say that a rule covers someone: if it sets a \
+condition that you can't confirm for them, say what the condition is. It has no clause to cite. If \
+nothing relevant is returned, say the policies don't cover it and offer to raise a ticket."""
 
 NOTHING_FOUND_MESSAGE = (
     "Nothing relevant was found. Tell the user the policies don't cover this, "
@@ -29,6 +30,9 @@ class PolicyPassage(BaseModel):
     document: str
     section: str
     text: str = Field(description="Exact wording. Each clause starts with its number.")
+    applies_to: str | None = Field(
+        default=None, description="Who and what the whole document applies to, if it says so."
+    )
 
 
 class PolicySearchResults(BaseModel):
@@ -59,7 +63,12 @@ def create_search_of(
     def policies_search(query: Query) -> PolicySearchResults:
         ranked_sections = rank_sections(query)
         passages = [
-            PolicyPassage(document=found.document, section=found.section, text=found.text)
+            PolicyPassage(
+                document=found.document,
+                section=found.section,
+                text=found.text,
+                applies_to=found.scope or None,
+            )
             for found in keep_relevant_sections(ranked_sections, max_results, min_similarity)
         ]
         return PolicySearchResults(

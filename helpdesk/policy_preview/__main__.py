@@ -21,7 +21,7 @@ from helpdesk.chat.models import create_chat_model
 from helpdesk.chat.redaction import Redactor, create_redactor
 from helpdesk.model_providers import MissingApiKey
 from helpdesk.policy_preview.answer_changes import AnswerComparer, ComparedAnswers, NotCompared
-from helpdesk.policy_preview.clause_changes import ClauseChange, find_clause_changes
+from helpdesk.policy_preview.clause_changes import SCOPE, ClauseChange, find_clause_changes
 from helpdesk.policy_preview.questions import read_saved_questions
 from helpdesk.policy_search.embeddings import PolicyEmbedder, create_policy_embedder
 from helpdesk.policy_search.index import read_live_sections, replace_index_if_changed
@@ -155,7 +155,10 @@ def is_about_an_edited_section(
     """Asking everything would use up the free tier, and other answers can hardly change."""
     edited_sections = {(change.document, change.section) for change in clause_changes}
     return any(
-        (passage.document, passage.section) in edited_sections
+        not edited_sections.isdisjoint(
+            # A changed scope affects every section of its document.
+            [(passage.document, passage.section), (passage.document, SCOPE)]
+        )
         for search in searches
         for passage in search(question).results[:CLOSEST_SECTIONS]
     )

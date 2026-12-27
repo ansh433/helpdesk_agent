@@ -8,9 +8,6 @@ from psycopg.rows import class_row
 @dataclass(frozen=True)
 class Employee:
     employee_id: str
-    full_name: str
-    phone: str
-    role: str
 
 
 @dataclass(frozen=True)
@@ -38,7 +35,7 @@ class EmployeeRecords:
 def read_employee_records(connection: psycopg.Connection) -> EmployeeRecords:
     with connection.cursor(row_factory=class_row(Employee)) as cursor:
         employees = cursor.execute(
-            "SELECT employee_id, full_name, phone, role FROM employees ORDER BY employee_id"
+            "SELECT employee_id FROM employees ORDER BY employee_id"
         ).fetchall()
     with connection.cursor(row_factory=class_row(LeaveBalance)) as cursor:
         leave_balances = cursor.execute(

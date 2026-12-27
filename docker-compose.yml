@@ -23,6 +23,11 @@ x-mcp-database-connection: &mcp-database-connection
 x-token-signing-key: &token-signing-key
   TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:-helpdesk-local-only-token-signing-key}
 
+# Stops password guessing. The consistency check compares it with the Password and account guide.
+x-login-lock: &login-lock
+  MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+  LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-30}
+
 x-provider-keys: &provider-keys
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -69,7 +74,8 @@ services:
     image: helpdesk-agent
     pull_policy: never
     command: python -m helpdesk.consistency_check
-    environment: *database-connection
+    environment:
+      <<: [*database-connection, *login-lock]
     depends_on:
       database_setup:
         condition: service_completed_successfully
@@ -90,7 +96,7 @@ services:
     pull_policy: never
     command: python -m helpdesk
     environment:
-      <<: [*database-connection, *database-timeouts, *token-signing-key, *provider-keys, *policy-search]
+      <<: [*database-connection, *database-timeouts, *token-signing-key, *login-lock, *provider-keys, *policy-search]
       TOKEN_LIFETIME_MINUTES: ${TOKEN_LIFETIME_MINUTES:-60}
       MCP_SERVER_URL: http://mcp-server:8001/mcp
       MESSAGE_CHECK_MODEL: ${MESSAGE_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
