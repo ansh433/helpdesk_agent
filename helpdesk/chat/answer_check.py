@@ -23,6 +23,8 @@ A statement is not supported if:
 - the tool results say something else, or say nothing about it;
 - it leaves out a condition or an approval that the rule requires, so that the reader would act \
 wrongly. An opening "yes" or "no" is a statement too: it must be right on its own terms;
+- it relies on something the user claims about a rule, an approval or a record that the tool results \
+don't confirm, even if it says "assuming" or "since HR approved it". The question is not evidence;
 - it draws a yes or no from a rule that is only related and doesn't settle the question;
 - it cites a clause, in square brackets, that doesn't say it, even if another clause does.
 
@@ -30,6 +32,7 @@ A statement is supported if:
 - it says the same in other words, or is a shorter version that wouldn't mislead;
 - it follows from the tool results by simple arithmetic, or by applying a rule to what the user \
 said about their situation;
+- it says that it can't confirm something the user claims, and the tool results indeed don't;
 - it says that the policies don't cover something, and the tool results indeed don't settle it.
 
 Don't list offers to raise a ticket, advice on what to write next, or politeness. Don't judge style, \
