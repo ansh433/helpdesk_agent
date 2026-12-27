@@ -15,11 +15,13 @@ from helpdesk.chat.message_check import MessageChecker
 from helpdesk.chat.models import create_chat_model
 from helpdesk.chat.redaction import create_redactor
 from helpdesk.chat.routes import create_chat_router
+from helpdesk.login.credentials import read_login_lock
 from helpdesk.login.routes import create_login_router
 from helpdesk.model_providers import MissingApiKey
 from helpdesk.page.routes import add_page
 from helpdesk.policy_search.embeddings import create_policy_embedder
 from helpdesk.policy_search.tool import create_policies_search
+from helpdesk.request_size import LimitRequestSize
 from helpdesk.voice.routes import create_voice_router
 from helpdesk.voice.speech_models import SpeechModels, create_speech_models
 
@@ -92,10 +94,17 @@ def create_app() -> FastAPI:
     speech_models = create_speech_models_if_possible()
 
     app = FastAPI(title="HR/IT helpdesk")
+    app.add_middleware(
+        LimitRequestSize,
+        max_message_length=max_message_length,
+        # Recordings are bigger, and limited by their length in seconds.
+        paths_with_own_limit=frozenset({"/voice"}),
+    )
     app.include_router(
         create_login_router(
             token_signing_key=token_signing_key,
             token_lifetime=timedelta(minutes=int(os.environ["TOKEN_LIFETIME_MINUTES"])),
+            login_lock=read_login_lock(),
         )
     )
     app.include_router(

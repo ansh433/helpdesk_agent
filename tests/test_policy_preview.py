@@ -22,6 +22,7 @@ from helpdesk.policy_preview.clause_changes import ClauseChange, find_clause_cha
 from helpdesk.policy_search import index
 from helpdesk.policy_search.index import read_live_sections, replace_index_if_changed
 from helpdesk.policy_search.sections import PolicySection
+from helpdesk.policy_search.tool import PolicyPassage, PolicySearchResults
 from tests.test_policy_search import create_stand_in_embedder
 
 NOTICE = PolicySection("Leave policy", "3. Notice", "3.1 Ask 14 days early.\n\n3.2 Tell your manager.")
@@ -51,6 +52,20 @@ def test_an_edit_outside_the_clauses_is_shown_too():
     [change] = find_clause_changes([DAMAGE], [replace(DAMAGE, text="Read first:\n\n2.1 Report it.")])
 
     assert change.after.startswith("Read first:")
+
+
+def test_an_edited_scope_is_shown_once_and_affects_the_whole_document():
+    sections = [NOTICE, replace(NOTICE, section="4. Holidays")]
+    edited = [replace(section, scope="Only after 80 days.") for section in sections]
+    changes = find_clause_changes(sections, edited)
+
+    def search(_):
+        return PolicySearchResults(
+            results=[PolicyPassage(document=NOTICE.document, section="4. Holidays", text="")]
+        )
+
+    assert changes == [ClauseChange(NOTICE.document, "Scope", "", "", "Only after 80 days.")]
+    assert policy_preview.is_about_an_edited_section("Holidays?", changes, [search])
 
 
 def compare_answers(is_changed, cited_clause="3.1"):

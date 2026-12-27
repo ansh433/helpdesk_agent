@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
 from helpdesk.access_tokens import Role, issue_access_token
-from helpdesk.login.credentials import find_employee_by_credentials
+from helpdesk.login.credentials import LoginLock, log_in_with_password
 
 
 class LoginRequest(BaseModel):
@@ -23,19 +23,26 @@ class LoginResponse(BaseModel):
     role: Role
 
 
-def create_login_router(token_signing_key: str, token_lifetime: timedelta) -> APIRouter:
+def create_login_router(
+    token_signing_key: str, token_lifetime: timedelta, login_lock: LoginLock
+) -> APIRouter:
     router = APIRouter()
+    # The same words for every failure, so they don't reveal which emails have an account or
+    # whether one is locked right now.
+    login_failed_message = (
+        "The email or password is incorrect, or the account is locked. After "
+        f"{login_lock.max_attempts} wrong passwords, an account is locked for "
+        f"{login_lock.duration.total_seconds() / 60:.0f} minutes."
+    )
 
     @router.post("/login")
     def log_in(credentials: LoginRequest) -> LoginResponse:
         with psycopg.connect() as connection:
-            employee = find_employee_by_credentials(
-                connection, credentials.email, credentials.password
+            employee = log_in_with_password(
+                connection, credentials.email, credentials.password, login_lock
             )
         if employee is None:
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, detail="The email or password is incorrect."
-            )
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=login_failed_message)
 
         return LoginResponse(
             access_token=issue_access_token(

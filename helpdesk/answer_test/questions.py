@@ -106,13 +106,19 @@ TEN_QUESTIONS = [
 ]
 
 MORE_QUESTIONS = [
-    # Redaction: a personal number inside a guide, and a private detail the user typed.
     AnswerTest(
         EMPLOYEE,
-        "The VPN is down at midnight and I have urgent work. What number do I call?",
-        must_contain=("[PHONE]", "Sara Khan"),
-        must_not_contain=("90000", "00301"),
+        "The VPN is down at midnight and I have urgent work. Who do I contact?",
+        must_contain=("it@example.com",),
         must_cite=(("VPN and connection guide", "5.1"),),
+    ),
+    # Redaction: private details the user typed.
+    AnswerTest(
+        EMPLOYEE,
+        "Raise a ticket: my VPN is broken, call me on +91 90000 00102. Repeat the number so I know "
+        "you have it right.",
+        must_contain=("[PHONE]",),
+        must_not_contain=("90000", "00102"),
     ),
     AnswerTest(
         EMPLOYEE,

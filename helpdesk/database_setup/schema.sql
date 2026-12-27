@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS logins (
     password_hash text NOT NULL
 );
 
+-- Stops password guessing. Added separately, so that a database from before gets them too.
+ALTER TABLE logins
+    ADD COLUMN IF NOT EXISTS failed_attempts integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS locked_until timestamptz; -- empty means never locked since the last login
+
 CREATE SEQUENCE IF NOT EXISTS ticket_numbers START 1001;
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -54,6 +59,9 @@ CREATE TABLE IF NOT EXISTS policy_sections (
     embedding       vector NOT NULL, -- no fixed size, because it depends on the model
     PRIMARY KEY (document, section)
 );
+
+-- Who and what the document applies to, the same for all its sections. Empty when it doesn't say.
+ALTER TABLE policy_sections ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT '';
 
 -- How each answer was made. Grievances are never saved. The MCP server's user can't read it.
 CREATE TABLE IF NOT EXISTS answer_trails (

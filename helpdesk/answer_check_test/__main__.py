@@ -61,7 +61,12 @@ async def check_all_answers(
 def tool_results_for(case: AnswerToCheck) -> list[str]:
     """The same text the agent gets from policy search and the leave tool."""
     passages = [
-        PolicyPassage(document=section.document, section=section.section, text=section.text)
+        PolicyPassage(
+            document=section.document,
+            section=section.section,
+            text=section.text,
+            applies_to=section.scope or None,
+        )
         for document, section_number in case.found_sections
         for section in read_policy_sections()
         if section.document == document and section.section.startswith(f"{section_number}. ")

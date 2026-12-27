@@ -1,6 +1,5 @@
 """Each function covers one shared fact and returns a sentence per conflict found."""
 
-import re
 from collections import Counter
 
 from helpdesk.consistency_check.employee_records import EmployeeRecords
@@ -14,11 +13,9 @@ from helpdesk.consistency_check.shared_facts import (
     EQUIPMENT_LIMIT_PER_EMPLOYEE,
     LEAVE_YEAR,
     LEAVE_YEAR_END,
-    URGENT_IT_CONTACT_ID,
     YEARLY_LEAVE_DAYS,
 )
-
-INDIAN_PHONE_NUMBER = re.compile(r"\+91 \d{5} \d{5}")
+from helpdesk.login.credentials import LoginLock
 
 
 def find_leave_allowance_conflicts(
@@ -125,26 +122,17 @@ def find_equipment_conflicts(documents: PolicyDocuments, records: EmployeeRecord
     return conflicts
 
 
-def find_urgent_contact_conflicts(
-    documents: PolicyDocuments, records: EmployeeRecords
-) -> list[str]:
-    contact = next(
-        (e for e in records.employees if e.employee_id == URGENT_IT_CONTACT_ID), None
-    )
-    if contact is None:
-        return [f"employees has no {URGENT_IT_CONTACT_ID}, the urgent IT contact."]
-
+def find_login_lock_conflicts(documents: PolicyDocuments, login_lock: LoginLock) -> list[str]:
     conflicts = []
-    urgent_help = section_text(documents.vpn_guide, 5)
+    locked_accounts = section_text(documents.password_guide, 4)
+    minutes = f"{login_lock.duration.total_seconds() / 60:.0f} minutes"
 
-    if contact.role != "it":
-        conflicts.append(f"employees gives {contact.employee_id} the role {contact.role}, expected it.")
-    if contact.full_name not in urgent_help:
-        conflicts.append(f"VPN and connection guide, section 5 does not name {contact.full_name}.")
-    if INDIAN_PHONE_NUMBER.findall(urgent_help) != [contact.phone]:
+    if f"after {login_lock.max_attempts} wrong password attempts" not in locked_accounts:
         conflicts.append(
-            f"VPN and connection guide, section 5 does not give the phone number "
-            f"that employees has for {contact.employee_id}."
+            "Password and account guide, section 4 does not say that an account is locked after "
+            f"{login_lock.max_attempts} wrong password attempts."
         )
+    if f"lasts {minutes}" not in locked_accounts or f"after {minutes}" not in locked_accounts:
+        conflicts.append(f"Password and account guide, section 4 does not say {minutes} everywhere.")
 
     return conflicts

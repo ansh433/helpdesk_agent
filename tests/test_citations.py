@@ -75,3 +75,19 @@ def test_a_citation_without_a_clause_is_removed(citation):
 
     assert checked.answer == "Ask early."
     assert checked.removed_citations == [citation]
+
+
+def test_a_document_with_a_comma_in_its_title_can_be_cited():
+    title = "Travel, visa and relocation policy"
+    passage = PolicyPassage(document=title, section="1. Visas", text="1.1 The company pays the fee.")
+    checked = remove_unsupported_citations(f"The company pays [{title}, 1.1].", [passage])
+
+    assert [source.clause for source in checked.sources] == ["1.1"]
+
+
+@pytest.mark.parametrize("title", ["Security policy 2.0", "Travel and meals policy"])
+def test_other_titles_that_look_like_citations_can_be_cited(title):
+    passage = PolicyPassage(document=title, section="1. Rules", text="1.1 A.\n\n1.2 B.")
+    checked = remove_unsupported_citations(f"Yes [{title}, 1.1 and 1.2].", [passage])
+
+    assert checked.answer == f"Yes [{title}, 1.1; {title}, 1.2]."

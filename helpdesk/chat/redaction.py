@@ -11,6 +11,10 @@ SEPARATOR = r"[ \t\u00a0\u2009\u202f.()\u2010-\u2015-]{0,3}"
 
 EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
 
+# Between digits that are written one by one there can be any mark, or a line break.
+SPELLED_SEPARATOR = r"[\W_]{1,4}"
+DIGIT_WORD = r"(?:(?:double|triple)[\W_]{1,4})?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)"
+
 # Checked in this order, so a longer number isn't mistaken for a shorter kind.
 PRIVATE_NUMBERS = [
     # Card: 4-4-4-4, or 4-6-5 for American Express, which starts with 34 or 37.
@@ -42,6 +46,18 @@ PRIVATE_NUMBERS = [
         "[GOVERNMENT ID]",
         re.compile(rf"(?<![\w])\d{{4}}{SEPARATOR}\d{{4}}{SEPARATOR}\d{{4}}(?!\w)"),
     ),
+    # A number written digit by digit, such as 9/8/7/6 or "nine eight seven six".
+    ("[PHONE]", re.compile(rf"\+?(?<!\w)\d(?:{SPELLED_SEPARATOR}\d){{9,}}(?!\w)")),
+    (
+        "[PHONE]",
+        re.compile(
+            rf"(?<!\w)(?:plus{SPELLED_SEPARATOR})?{DIGIT_WORD}"
+            rf"(?:{SPELLED_SEPARATOR}{DIGIT_WORD}){{7,}}(?!\w)",
+            re.IGNORECASE,
+        ),
+    ),
+    # A mobile number whose two halves are kept apart by a slash or by formatting.
+    ("[PHONE]", re.compile(r"\+?(?<!\d)(?:91[\s/_*-]{1,6})?[6-9]\d{4}[\s/_*]{1,6}\d{5}(?!\d)")),
     # Bank account, and any other number too long to be a date, an amount or a ticket.
     ("[ACCOUNT NUMBER]", re.compile(r"(?<![\w])\d{9,19}(?!\w)")),
 ]
