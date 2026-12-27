@@ -175,7 +175,7 @@ services:
       ANSWER_CHECK_MODEL: ${ANSWER_CHECK_MODEL:-google_genai:gemini-3.5-flash-lite}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-60}
 
-  # Ask the running helpdesk every test question with the real model. Raises one real ticket.
+  # Ask the running helpdesk every test question with the real model. Raises real tickets.
   # The free tier makes this take several minutes; add "--group ten" for only the 10 questions:
   #   docker compose run --build --rm answer_test
   answer_test:
