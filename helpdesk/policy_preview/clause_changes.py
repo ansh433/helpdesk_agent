@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from helpdesk.chat.citations import CLAUSE_WITH_TEXT
 from helpdesk.policy_search.sections import PolicySection
 
-
 SCOPE = "Scope"
 
 

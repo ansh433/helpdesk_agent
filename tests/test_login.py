@@ -21,10 +21,12 @@ def log_in_as(connection, email, password):
 @pytest.fixture
 def connection():
     """Start with no failed logins, and roll everything back so that no account stays locked."""
-    with psycopg.connect(os.environ["OWNER_DATABASE_URL"]) as connection:
-        with connection.transaction(force_rollback=True):
-            connection.execute("UPDATE logins SET failed_attempts = 0, locked_until = NULL")
-            yield connection
+    with (
+        psycopg.connect(os.environ["OWNER_DATABASE_URL"]) as connection,
+        connection.transaction(force_rollback=True),
+    ):
+        connection.execute("UPDATE logins SET failed_attempts = 0, locked_until = NULL")
+        yield connection
 
 
 @pytest.mark.parametrize(
