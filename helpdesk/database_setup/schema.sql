@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS policy_sections (
     PRIMARY KEY (document, section)
 );
 
+-- Who and what the document applies to, the same for all its sections. Empty when it doesn't say.
+ALTER TABLE policy_sections ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT '';
+
 -- How each answer was made. Grievances are never saved. The MCP server's user can't read it.
 CREATE TABLE IF NOT EXISTS answer_trails (
     trail_id    uuid PRIMARY KEY,

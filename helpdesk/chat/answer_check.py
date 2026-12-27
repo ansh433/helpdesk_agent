@@ -25,8 +25,11 @@ A statement is not supported if:
 wrongly. An opening "yes" or "no" is a statement too: it must be right on its own terms;
 - it relies on something the user claims about a rule, an approval or a record that the tool results \
 don't confirm, even if it says "assuming" or "since HR approved it". The question is not evidence;
+- it promises a rule to someone without the condition that "applies_to" sets, when the tool results \
+don't show that they meet it;
 - it draws a yes or no from a rule that is only related and doesn't settle the question;
-- it cites a clause, in square brackets, that doesn't say it, even if another clause does.
+- it cites a clause, in square brackets, that doesn't say it, even if another clause does. What \
+"applies_to" says has no clause, so it needs no citation.
 
 A statement is supported if:
 - it says the same in other words, or is a shorter version that wouldn't mislead;

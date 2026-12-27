@@ -21,7 +21,7 @@ def replace_index_if_changed(
     """Return whether the index had to be replaced."""
     formatted_sections = [embedder.format_section(section) for section in sections]
     # Skipping an unchanged index means a restart doesn't use up the provider's free quota.
-    if is_index_up_to_date(connection, embedder.model, formatted_sections):
+    if is_index_up_to_date(connection, embedder.model, sections, formatted_sections):
         return False
 
     # Embedding only what changed keeps a small edit within the provider's free quota.
@@ -36,14 +36,15 @@ def replace_index_if_changed(
         cursor.executemany(
             """
             INSERT INTO policy_sections
-                (document, section, section_text, embedding_model, embedded_text, embedding)
-            VALUES (%s, %s, %s, %s, %s, %s::float8[]::vector)
+                (document, section, section_text, scope, embedding_model, embedded_text, embedding)
+            VALUES (%s, %s, %s, %s, %s, %s, %s::float8[]::vector)
             """,
             [
                 (
                     section.document,
                     section.section,
                     section.text,
+                    section.scope,
                     embedder.model,
                     formatted,
                     embeddings[formatted],
@@ -55,12 +56,19 @@ def replace_index_if_changed(
 
 
 def is_index_up_to_date(
-    connection: psycopg.Connection, model: str, formatted_sections: list[str]
+    connection: psycopg.Connection,
+    model: str,
+    sections: list[PolicySection],
+    formatted_sections: list[str],
 ) -> bool:
     indexed = connection.execute(
-        "SELECT embedding_model, embedded_text FROM policy_sections"
+        "SELECT embedding_model, embedded_text, scope FROM policy_sections"
     ).fetchall()
-    return sorted(indexed) == sorted((model, formatted) for formatted in formatted_sections)
+    # The scope isn't embedded, so that it can't make every section of a document look alike.
+    return sorted(indexed) == sorted(
+        (model, formatted, section.scope)
+        for section, formatted in zip(sections, formatted_sections, strict=True)
+    )
 
 
 def read_embeddings(connection: psycopg.Connection, model: str) -> dict[str, list[float]]:
@@ -77,7 +85,7 @@ def read_embeddings(connection: psycopg.Connection, model: str) -> dict[str, lis
 def read_live_sections(connection: psycopg.Connection) -> list[PolicySection]:
     with connection.cursor(row_factory=class_row(PolicySection)) as cursor:
         return cursor.execute(
-            "SELECT document, section, section_text AS text FROM policy_sections"
+            "SELECT document, section, section_text AS text, scope FROM policy_sections"
         ).fetchall()
 
 

@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(
     reason="needs the database: docker compose run --build --rm tests",
 )
 
-LEAVE = PolicySection("Leave policy", "3. Notice", "3.1 Ask early for leave.")
+LEAVE = PolicySection("Leave policy", "3. Notice", "3.1 Ask early for leave.", "It applies to employees.")
 LAPTOP = PolicySection("Laptop policy", "2. Damage", "2.1 Report a broken laptop.")
 
 
@@ -66,7 +66,12 @@ def test_search_returns_the_exact_section(policies_search):
     found = policies_search("How do I ask for leave?")
 
     assert [passage.model_dump() for passage in found.results] == [
-        {"document": LEAVE.document, "section": LEAVE.section, "text": LEAVE.text}
+        {
+            "document": LEAVE.document,
+            "section": LEAVE.section,
+            "text": LEAVE.text,
+            "applies_to": LEAVE.scope,
+        }
     ]
     assert found.message is None
 
@@ -97,6 +102,16 @@ def test_an_edited_section_replaces_the_index(connection):
 
     assert replace_index_if_changed(connection, [edited, LAPTOP], embedder)
     assert rank_sections_by_similarity(connection, embedder, "leave")[0].text == edited.text
+
+
+def test_an_edited_scope_replaces_the_index_without_embedding_again(connection):
+    embedder = create_stand_in_embedder()
+    replace_index_if_changed(connection, [LEAVE, LAPTOP], embedder)
+    edited = replace(LEAVE, scope="It applies after 80 days of service.")
+
+    assert replace_index_if_changed(connection, [edited, LAPTOP], embedder)
+    assert rank_sections_by_similarity(connection, embedder, "leave")[0].scope == edited.scope
+    assert embedder.provider_client.documents_embedded == 2
 
 
 def test_unchanged_policies_are_not_embedded_again(connection):

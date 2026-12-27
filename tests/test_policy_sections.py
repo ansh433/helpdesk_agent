@@ -14,6 +14,10 @@ POLICY = """\
 
 Why it exists.
 
+## Scope
+
+It applies to people with a badge.
+
 ## 1. Booking
 
 1.1 Book early.
@@ -26,10 +30,15 @@ Why it exists.
 """
 
 
-def test_each_numbered_section_keeps_all_its_clauses():
+SCOPE = "It applies to people with a badge."
+
+
+def test_each_numbered_section_keeps_all_its_clauses_and_the_scope():
     assert split_into_sections(POLICY, "travel.md") == [
-        PolicySection("Travel policy", "1. Booking", "1.1 Book early.\n\n1.2 Except in emergencies."),
-        PolicySection("Travel policy", "2. Contact", "2.1 Ask HR."),
+        PolicySection(
+            "Travel policy", "1. Booking", "1.1 Book early.\n\n1.2 Except in emergencies.", SCOPE
+        ),
+        PolicySection("Travel policy", "2. Contact", "2.1 Ask HR.", SCOPE),
     ]
 
 

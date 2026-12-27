@@ -15,6 +15,7 @@ class RankedSection:
     document: str
     section: str
     text: str
+    scope: str
     similarity: float
 
 
@@ -26,7 +27,7 @@ def rank_sections_by_similarity(
     with connection.cursor(row_factory=class_row(RankedSection)) as cursor:
         ranked_sections = cursor.execute(
             """
-            SELECT document, section, section_text AS text,
+            SELECT document, section, section_text AS text, scope,
                 1 - (embedding <=> %s::float8[]::vector) AS similarity
             FROM policy_sections WHERE embedding_model = %s
             ORDER BY similarity DESC, document, section
